@@ -50,31 +50,30 @@ export function AnalysisView({
   return (
     <div className="view" id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis">
       <h1 className="sr-only">Анализ</h1>
-      <section className="page-head" data-testid="analysis-verdict" title={analysis.reasons.join('\n')}>
-        <div>
-          <h2>{improve ? 'Есть что улучшить' : 'Менять процесс не нужно'}</h2>
-          <p>{summary}</p>
-        </div>
-        <div className="page-actions">
-          {improve ? (
-            <>
-              <button type="button" className="btn btn-secondary" onClick={onKeepAsIs} data-testid="analysis-keep">
-                Оставить как есть
-              </button>
-              <button type="button" className="btn btn-primary" onClick={onApplyRecommendations} data-testid="analysis-apply" title="Применить рекомендации на базовом уровне допущений">
-                Применить рекомендации
-              </button>
-            </>
-          ) : (
-            <button type="button" className="btn btn-primary" onClick={onKeepAsIs} data-testid="analysis-keep">
-              Оставить как есть
-            </button>
-          )}
-        </div>
-      </section>
-
       <div className="analysis-grid">
         <div className="analysis-col">
+          <section className="page-head" data-testid="analysis-verdict" title={analysis.reasons.join('\n')}>
+            <div>
+              <h2>{improve ? 'Есть что улучшить' : 'Менять процесс не нужно'}</h2>
+              <p>{summary}</p>
+            </div>
+            <div className="page-actions">
+              {improve ? (
+                <>
+                  <button type="button" className="btn btn-secondary" onClick={onKeepAsIs} data-testid="analysis-keep">
+                    Оставить как есть
+                  </button>
+                  <button type="button" className="btn btn-primary" onClick={onApplyRecommendations} data-testid="analysis-apply" title="Применить рекомендации на базовом уровне допущений">
+                    Применить рекомендации
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn btn-primary" onClick={onKeepAsIs} data-testid="analysis-keep">
+                  Оставить как есть
+                </button>
+              )}
+            </div>
+          </section>
         <section className="analysis-main panel" aria-label="Решения по этапам" data-testid="analysis-decisions">
           <ul className="decision-list">
             {process.steps.map((s, index) => {

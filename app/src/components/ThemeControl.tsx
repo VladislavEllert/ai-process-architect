@@ -7,14 +7,14 @@ export function ThemeControl() {
   return (
     <button
       type="button"
-      className="icon-btn"
+      className="icon-btn theme-btn"
       onClick={cycle}
       title={label}
       aria-label={label}
       data-testid="theme-toggle"
       data-theme-pref={pref}
     >
-      <Icon name={pref === 'dark' ? 'sun' : 'moon'} size={16} />
+      <Icon name={pref === 'dark' ? 'sun' : 'moon'} size={20} />
     </button>
   );
 }

@@ -47,12 +47,15 @@ export function ScenarioEditor({
   const [touched, setTouched] = useState(false);
   // Empty required fields are flagged only after a save attempt; typos are flagged at once.
   const [attempted, setAttempted] = useState(false);
+  // Valid edits are saved as you type; the button is only needed for a draft that did not pass.
+  const [pending, setPending] = useState(false);
 
   useEffect(() => {
     setDraft(draftForStep(step, scenario.step_overrides.find((o) => o.step_id === step.step_id), decision));
     setLocalIssues([]);
     setTouched(false);
     setAttempted(false);
+    setPending(false);
     onIssues([]);
     onDraftChange?.(false);
     // reset only on step change or an external scenario replacement
@@ -68,6 +71,7 @@ export function ScenarioEditor({
     setLocalIssues(built.issues);
     onIssues(built.issues);
     const committed = Boolean(built.scenario && !hasError(built.issues));
+    setPending(!committed);
     onDraftChange?.(!committed);
     if (built.scenario && !hasError(built.issues)) onCommit(built.scenario, built.issues, silent);
     return built;
@@ -81,6 +85,7 @@ export function ScenarioEditor({
   };
 
   const apply = () => {
+    if (!pending) return;
     setAttempted(true);
     evaluate(draft, false);
   };
@@ -262,9 +267,19 @@ export function ScenarioEditor({
       {otherIssues.map((issue, i) => <FieldError key={i} issue={issue} />)}
 
       <div className="editor-actions">
-        <button type="button" className="btn btn-primary" onClick={apply} data-testid="apply-step">
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={apply}
+          aria-disabled={!pending}
+          title={pending ? 'Проверить и сохранить этап' : 'Нет несохранённых изменений'}
+          data-testid="apply-step"
+        >
           Сохранить
         </button>
+        <span className="muted editor-status" role="status" data-testid="editor-status">
+          {pending ? 'Есть несохранённые изменения' : touched ? 'Сохранено, показатели пересчитаны' : 'Изменения сохраняются автоматически'}
+        </span>
       </div>
     </div>
   );

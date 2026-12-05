@@ -16,7 +16,13 @@ export function AppHeader({ process, onImport, onShowSamples, samplesOpen = fals
   return (
     <header className="app-header">
       <div className="container topbar">
-        <div className="brand">Process Architect</div>
+        {process && !samplesOpen ? (
+          <button type="button" className="brand" onClick={onShowSamples} title="К примерам и загрузке процесса" data-testid="brand-home">
+            Process Architect
+          </button>
+        ) : (
+          <div className="brand">Process Architect</div>
+        )}
 
         <div className="topbar-process" data-testid="process-title">
           {process && (
