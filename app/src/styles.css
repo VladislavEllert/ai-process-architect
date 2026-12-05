@@ -358,6 +358,8 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 .inline-field label { color: var(--text-2); white-space: nowrap; }
 .inline-field input { width: 120px; }
 .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Ghost buttons carry 16px padding: pull the row so the last label ends on the content edge. */
+.toolbar-actions { margin-right: -16px; }
 .scenario-empty {
   display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
   padding: 12px 12px 12px 24px; border-radius: var(--radius); background: var(--surface-2);
@@ -414,8 +416,9 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
 .goal-grid { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); gap: var(--gap); align-items: stretch; }
 .goal-main { padding: 24px; display: flex; flex-direction: column; gap: 24px; }
 .goal-outcome { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.goal-outcome h2 { display: flex; align-items: center; gap: 8px; font-size: var(--fs-md); font-weight: 600; line-height: 1.3; }
-.goal-outcome h2 svg { flex: 0 0 auto; display: block; }
+.goal-outcome h2 { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-md); font-weight: 600; line-height: 1.3; }
+/* Centred on the first line of the title, also when the title wraps. */
+.goal-outcome h2 svg { flex: 0 0 auto; display: block; margin-top: calc((1.3em - 20px) / 2); }
 .goal-outcome.tone-positive h2 svg { color: var(--positive); }
 .goal-outcome.tone-warning h2 svg { color: var(--warning); }
 .goal-outcome.tone-negative h2 svg { color: var(--negative); }
@@ -445,8 +448,8 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
 .empty-heading h1:focus-visible { outline-offset: 6px; }
 .empty-heading p { margin-top: 8px; color: var(--text-2); }
 .empty-continue {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  padding: 16px 24px; border-radius: var(--radius); background: var(--surface-2); color: var(--text-2);
+  display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center;
+  padding: 20px 24px; border-radius: var(--radius); background: var(--surface-2); color: var(--text-2);
 }
 .empty-continue span { min-width: 0; }
 .dropzone {
@@ -521,7 +524,7 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
   .topbar { height: 56px; gap: 12px; }
   .brand, .btn-label { display: none; }
   .toolbar { gap: 16px; }
-  .toolbar-actions { gap: 0; margin-left: -16px; }
+  .toolbar-actions { gap: 0; margin-left: -16px; margin-right: 0; }
   .context-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; }
   .inline-field { flex-direction: column; align-items: stretch; gap: 8px; }
   .inline-field label { font-size: var(--fs-sm); }
@@ -532,6 +535,12 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
   .topbar-process { color: var(--text); font-weight: 500; }
   .tabs { gap: 24px; overflow-x: auto; scrollbar-width: none; }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px 0; }
+  /* An odd last metric takes the full row: long money deltas never overflow a half cell. */
+  .metric-grid > .metric:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; border-left: 0; }
+  /* Labels reserve two lines and sit on the bottom line, so values in a row share a baseline. */
+  .metric-grid .metric-label { min-height: 2lh; display: flex; align-items: flex-end; justify-content: center; }
+  .metric-grid > .metric:last-of-type:nth-of-type(odd) .metric-label { min-height: 0; }
+  .delta { flex-wrap: wrap; justify-content: center; }
   .metric-grid > .metric { padding: 0 16px; }
   .metric-grid > .metric:nth-child(3n + 1) { border-left: 1px solid var(--border); }
   .metric-grid > .metric:nth-child(2n + 1) { border-left: 0; }
