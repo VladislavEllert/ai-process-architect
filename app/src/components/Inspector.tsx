@@ -1,23 +1,28 @@
-import type { Analysis, ProcessSnapshot, StepDecision, ToBeStep } from '../core/model';
+import type { ReactNode } from 'react';
+import type { Analysis, StepDecision, ToBeStep } from '../core/model';
 import type { ReadonlyStep } from '../lib/types';
 import { TECH_LABEL } from '../core';
-import { formatMinutes, formatPercent, formatRub } from '../core';
-import { ACTION_LABEL, LEVEL_LABEL, POLICY_SHORT } from '../lib/labels';
-import { factorText, formatContext, sharePercent } from '../lib/format';
+import { formatMinutes, formatPercent } from '../core';
+import type { AutomationPolicy } from '../core/model';
+import { ACTION_LABEL } from '../lib/labels';
+import { sharePercent } from '../lib/format';
 import { Icon } from './Icon';
 
-export function StepNav({
+const POLICY_VALUE: Record<AutomationPolicy, string> = {
+  allow: 'Разрешена',
+  human_review: 'С контролем человека',
+  manual_only: 'Только вручную',
+};
+
+function StepNav({
   steps,
-  selectedStepId,
+  index,
   onSelect,
 }: {
   steps: readonly ReadonlyStep[];
-  selectedStepId: string | null;
+  index: number;
   onSelect: (stepId: string) => void;
 }) {
-  const index = steps.findIndex((s) => s.step_id === selectedStepId);
-  if (index === -1) return null;
-  const step = steps[index];
   return (
     <div className="inspector-nav" data-testid="step-nav">
       <button
@@ -28,9 +33,8 @@ export function StepNav({
         aria-label="Предыдущий этап"
         data-testid="inspector-prev"
       >
-        <Icon name="chevron-left" size={15} />
+        <Icon name="chevron-left" size={18} />
       </button>
-      <span className="step-counter">{index + 1} из {steps.length}</span>
       <button
         type="button"
         className="icon-btn"
@@ -39,77 +43,88 @@ export function StepNav({
         aria-label="Следующий этап"
         data-testid="inspector-next"
       >
-        <Icon name="chevron-right" size={15} />
+        <Icon name="chevron-right" size={18} />
       </button>
-      <span className="step-nav-hint" title={step.name}>этап {step.step_id}</span>
     </div>
   );
 }
 
-export function StepFacts({
-  step,
-  mode,
-  totalCycle,
+/** Side panel shell: step position on the left, previous/next on the right. */
+export function InspectorShell({
+  label,
+  steps,
+  selectedStepId,
+  onSelect,
+  testId,
+  children,
 }: {
-  step: ReadonlyStep;
-  mode: 'as-is' | 'to-be';
-  totalCycle?: number;
+  label: string;
+  steps: readonly ReadonlyStep[];
+  selectedStepId: string | null;
+  onSelect: (stepId: string) => void;
+  testId: string;
+  children: ReactNode;
 }) {
-  const toBe = mode === 'to-be' && 'original_processing_min' in step ? (step as unknown as ToBeStep) : null;
-  const cycle = totalCycle ?? step.processing_min + step.waiting_min;
-  const share = sharePercent(step.processing_min + step.waiting_min, cycle);
-  const activeDelta = toBe ? toBe.original_processing_min - step.processing_min : 0;
-  const waitDelta = toBe ? toBe.original_waiting_min - step.waiting_min : 0;
+  const index = steps.findIndex((s) => s.step_id === selectedStepId);
+  return (
+    <aside className="inspector panel" aria-label={label} data-testid={testId}>
+      {index !== -1 && (
+        <div className="inspector-head">
+          <span className="step-counter">Этап {index + 1} из {steps.length}</span>
+          <StepNav steps={steps} index={index} onSelect={onSelect} />
+        </div>
+      )}
+      {children}
+    </aside>
+  );
+}
 
+export function StepHeading({ step, testId }: { step: ReadonlyStep; testId?: string }) {
+  return (
+    <div>
+      <h2 className="step-title" data-testid={testId} title={`ID этапа: ${step.step_id}`}>{step.name}</h2>
+      <p className="step-subline">{step.role} · {ACTION_LABEL[step.action_type]}</p>
+    </div>
+  );
+}
+
+/** Two headline numbers; in To-Be the As-Is value is shown only when it differs. */
+export function StepTimes({ step }: { step: ReadonlyStep }) {
+  const toBe = 'original_processing_min' in step ? (step as unknown as ToBeStep) : null;
+  const was = (now: number, before: number | undefined) =>
+    before !== undefined && before !== now ? <em>было {formatMinutes(before)}</em> : null;
+  return (
+    <div className="stat-pair">
+      <div className="stat">
+        <span className="label">Работа</span>
+        <strong>{formatMinutes(step.processing_min)}</strong>
+        {was(step.processing_min, toBe?.original_processing_min)}
+      </div>
+      <div className="stat">
+        <span className="label">Ожидание</span>
+        <strong>{formatMinutes(step.waiting_min)}</strong>
+        {was(step.waiting_min, toBe?.original_waiting_min)}
+      </div>
+    </div>
+  );
+}
+
+export function StepFacts({ step, totalCycle }: { step: ReadonlyStep; totalCycle: number }) {
+  const share = sharePercent(step.processing_min + step.waiting_min, totalCycle);
   return (
     <dl className="facts">
       <div className="fact">
-        <dt>Роль</dt>
-        <dd>{step.role}</dd>
+        <dt>Автоматизация</dt>
+        <dd>{POLICY_VALUE[step.automation_policy]}</dd>
       </div>
       <div className="fact">
-        <dt>Тип действия</dt>
-        <dd>{ACTION_LABEL[step.action_type]}</dd>
-      </div>
-      <div className="fact">
-        <dt>Политика</dt>
-        <dd>{POLICY_SHORT[step.automation_policy]}</dd>
-      </div>
-      <div className="fact">
-        <dt>Активное время</dt>
-        <dd>
-          <strong>{formatMinutes(step.processing_min)}</strong>
-          {toBe && activeDelta !== 0 && <span className="fact-original">исходно {formatMinutes(toBe.original_processing_min)}</span>}
-        </dd>
-      </div>
-      <div className="fact">
-        <dt>Ожидание</dt>
-        <dd>
-          <strong>{formatMinutes(step.waiting_min)}</strong>
-          {toBe && waitDelta !== 0 && <span className="fact-original">исходно {formatMinutes(toBe.original_waiting_min)}</span>}
-        </dd>
-      </div>
-      <div className="fact">
-        <dt>Доля цикла</dt>
+        <dt>Доля в цикле</dt>
         <dd>{formatPercent(share)}</dd>
       </div>
-      {step.error_rate !== undefined ? (
+      {step.error_rate !== undefined && (
         <div className="fact">
           <dt>Доля ошибок</dt>
-          <dd>
-            {formatPercent(step.error_rate * 100)} <span className="fact-note">диагностика, не входит в KPI</span>
-          </dd>
-        </div>
-      ) : (
-        <div className="fact">
-          <dt>Доля ошибок</dt>
-          <dd><span className="muted">не указана</span></dd>
-        </div>
-      )}
-      {toBe?.technology && (
-        <div className="fact">
-          <dt>Технология To-Be</dt>
-          <dd>{TECH_LABEL[toBe.technology]}</dd>
+          <dd>{formatPercent(step.error_rate * 100)}</dd>
         </div>
       )}
     </dl>
@@ -126,14 +141,12 @@ export function decisionFor(analysis: Analysis, stepId: string): StepDecision | 
 }
 
 export function AsIsInspector({
-  process,
   steps,
   selectedStepId,
   analysis,
   onSelect,
   onOpenAnalysis,
 }: {
-  process: ProcessSnapshot;
   steps: readonly ReadonlyStep[];
   selectedStepId: string | null;
   analysis: Analysis;
@@ -141,41 +154,24 @@ export function AsIsInspector({
   onOpenAnalysis: () => void;
 }) {
   const step = steps.find((s) => s.step_id === selectedStepId) ?? null;
+  const totalCycle = steps.reduce((a, s) => a + s.processing_min + s.waiting_min, 0);
   return (
-    <aside className="inspector panel" aria-label="Инспектор этапа" data-testid="inspector">
-      <div className="inspector-head">
-        <div>
-          <div className="eyebrow">Инспектор этапа</div>
-          <div className="inspector-sub">Данные исходного снимка As-Is</div>
-        </div>
-        <StepNav steps={steps} selectedStepId={selectedStepId} onSelect={onSelect} />
-      </div>
-
+    <InspectorShell label="Инспектор этапа" steps={steps} selectedStepId={selectedStepId} onSelect={onSelect} testId="inspector">
       {step ? (
         <div className="inspector-body">
-          <h2 className="step-title" data-testid="inspector-step-name">{step.name}</h2>
-          <div className="step-subline">
-            <span className="id-chip">{step.step_id}</span>
-            <span className="muted">{step.role}</span>
-          </div>
+          <StepHeading step={step} testId="inspector-step-name" />
           <StepDescription step={step} />
-          <StepFacts step={step} mode="as-is" totalCycle={steps.reduce((a, s) => a + s.processing_min + s.waiting_min, 0)} />
-
+          <StepTimes step={step} />
+          <StepFacts step={step} totalCycle={totalCycle} />
           <DecisionSnippet analysis={analysis} stepId={step.step_id} onOpenAnalysis={onOpenAnalysis} />
-
-          <div className="inspector-context">
-            <div className="eyebrow">Исходный контекст</div>
-            <p>{formatContext(process.monthly_volume, process.hourly_cost_rub)}</p>
-            <p className="muted">As-Is не изменяется при редактировании To-Be. Ожидание не входит в стоимость труда.</p>
-          </div>
         </div>
       ) : (
         <div className="inspector-body empty-inspector">
           <Icon name="info" size={18} />
-          <p>Выберите этап на графе или стрелками выше. Детали появятся здесь, а граф останется на месте.</p>
+          <p>Выберите этап на схеме.</p>
         </div>
       )}
-    </aside>
+    </InspectorShell>
   );
 }
 
@@ -192,35 +188,14 @@ function DecisionSnippet({
   if (!decision) return null;
   const change = decision.verdict === 'change';
   return (
-    <div className={change ? 'decision-snippet is-change' : 'decision-snippet'}>
-      <div className="decision-snippet-head">
-        <span className={change ? 'badge badge-accent' : 'badge'}>{change ? 'Рекомендация' : 'Оставить'}</span>
-        <span className="muted">{TECH_LABEL[decision.technology]}</span>
-      </div>
-      <p>{decision.problem ?? decision.rationale}</p>
-      {change && decision.effect && (
-        <div className="decision-snippet-levels">
-          {(['cautious', 'base', 'bold'] as const).map((level) => (
-            <span key={level}>
-              {LEVEL_LABEL[level]}: {factorText(decision.effect![level].processing_factor)}
-            </span>
-          ))}
-        </div>
-      )}
-      <button type="button" className="btn btn-ghost btn-small" onClick={onOpenAnalysis}>
-        Открыть аргументы анализа
-        <Icon name="arrow-right" size={14} />
+    <div className="section">
+      <span className="label">Рекомендация</span>
+      <span className="section-title">{change ? TECH_LABEL[decision.technology] : 'Оставить как есть'}</span>
+      <p className="muted">{decision.problem ?? decision.rationale}</p>
+      <button type="button" className="btn btn-link" onClick={onOpenAnalysis}>
+        Почему так
+        <Icon name="arrow-right" size={16} />
       </button>
-    </div>
-  );
-}
-
-export function ProcessFacts({ process }: { process: ProcessSnapshot }) {
-  return (
-    <div className="process-facts">
-      <span>{process.steps.length} этапов</span>
-      <span>{formatRub(process.hourly_cost_rub)}/ч</span>
-      <span>{process.monthly_volume} заявок/мес</span>
     </div>
   );
 }

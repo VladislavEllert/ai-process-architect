@@ -11,10 +11,11 @@ import {
   type TimeMode,
 } from '../lib/scenarioDraft';
 import { hasError } from '../lib/issues';
-import { numberText, plural } from '../lib/format';
-import { ACTION_LABEL, POLICY_SHORT } from '../lib/labels';
-import { IssueList } from './IssueList';
+import { numberText } from '../lib/format';
+import { FieldError } from './IssueList';
+import { isRequiredTextIssue, issueFor, lastSegment } from '../lib/fieldErrors';
 import { Icon } from './Icon';
+import { StepHeading, StepTimes } from './Inspector';
 
 interface ScenarioEditorProps {
   process: ProcessSnapshot;
@@ -40,10 +41,16 @@ export function ScenarioEditor({
   const override = scenario.step_overrides.find((o) => o.step_id === step.step_id);
   const [draft, setDraft] = useState<OverrideDraft>(() => draftForStep(step, override, decision));
   const [localIssues, setLocalIssues] = useState<Issue[]>([]);
+  // Rationale is asked only once the user starts changing the step.
+  const [touched, setTouched] = useState(false);
+  // Empty required fields are flagged only after a save attempt; typos are flagged at once.
+  const [attempted, setAttempted] = useState(false);
 
   useEffect(() => {
     setDraft(draftForStep(step, scenario.step_overrides.find((o) => o.step_id === step.step_id), decision));
     setLocalIssues([]);
+    setTouched(false);
+    setAttempted(false);
     onIssues([]);
     // reset only on step change or an external scenario replacement
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -58,12 +65,14 @@ export function ScenarioEditor({
   };
 
   const update = (patch: Partial<OverrideDraft>) => {
+    setTouched(true);
     const next = { ...draft, ...patch };
     setDraft(next);
     evaluate(next, true);
   };
 
   const apply = () => {
+    setAttempted(true);
     evaluate(draft, false);
   };
 
@@ -89,71 +98,60 @@ export function ScenarioEditor({
   const humanReview = step.automation_policy === 'human_review';
   const automated = isAutomated(draft.technology);
   const hasOverride = Boolean(override);
-  const activeChanged = draft.processingMode !== 'unchanged';
-  const waitingChanged = draft.waitingMode !== 'unchanged';
   const factorPreview = previewFactor(step.original_processing_min, draft.processingFactor);
   const waitFactorPreview = previewFactor(step.original_waiting_min, draft.waitingFactor);
-  const errors = localIssues.filter((i) => i.severity === 'error').length;
+  const visibleIssues = attempted ? localIssues : localIssues.filter((i) => !isRequiredTextIssue(i));
+  const err = (...keys: string[]) => issueFor(visibleIssues, ...keys);
+  const mappedKeys = ['technology', 'rationale', 'processing_min', 'processing_factor', 'processing_assumption',
+    'waiting_min', 'waiting_factor', 'waiting_assumption', 'human_control'];
+  const otherIssues = visibleIssues.filter((i) => !mappedKeys.includes(lastSegment(i.path)));
+  const invalid = (issue: ReturnType<typeof err>) => (issue?.severity === 'error' ? true : undefined);
+  const techIssue = err('technology');
+  const rationaleIssue = err('rationale');
+  const humanIssue = err('human_control');
 
   return (
-    <div className="scenario-editor" data-testid="scenario-editor">
-      <div className="editor-head">
-        <div>
-          <div className="eyebrow">Редактор этапа To-Be</div>
-          <h2 className="step-title">{step.name}</h2>
-          <div className="step-subline">
-            <span className="id-chip">{step.step_id}</span>
-            <span className={hasOverride ? 'badge badge-accent' : 'badge'}>{hasOverride ? 'изменение в сценарии' : 'нет изменения'}</span>
-            <span className="muted">{POLICY_SHORT[step.automation_policy]}</span>
-          </div>
-        </div>
-        <div className="editor-head-actions">
-          {decision.verdict === 'change' && (
-            <button type="button" className="btn btn-ghost btn-small" onClick={applyRecommendation} data-testid="use-recommendation">
-              Взять рекомендацию
-            </button>
-          )}
+    <div className="editor" data-testid="scenario-editor">
+      <StepHeading step={step} />
+      <StepTimes step={step} />
+
+      {(decision.verdict === 'change' || hasOverride) && (
+      <div className="editor-tools">
+        {decision.verdict === 'change' && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-small"
+            onClick={applyRecommendation}
+            title={`Анализ рекомендует: ${TECH_LABEL[decision.technology]}`}
+            data-testid="use-recommendation"
+          >
+            Взять рекомендацию
+          </button>
+        )}
+        {hasOverride && (
           <button
             type="button"
             className="btn btn-ghost btn-small"
             onClick={onResetStep}
-            disabled={!hasOverride}
+            title="Вернуть этап к As-Is"
             data-testid="reset-step"
           >
-            <Icon name="reset" size={13} />
             Сбросить этап
           </button>
-        </div>
+        )}
       </div>
-
-      <div className="original-context">
-        <div>
-          <span className="eyebrow">As-Is</span>
-          <strong>{formatMinutes(step.original_processing_min)} работа · {formatMinutes(step.original_waiting_min)} ожидание</strong>
-        </div>
-        <div>
-          <span className="eyebrow">Сейчас в To-Be</span>
-          <strong>{formatMinutes(step.processing_min)} работа · {formatMinutes(step.waiting_min)} ожидание</strong>
-        </div>
-      </div>
+      )}
 
       {step.automation_policy === 'manual_only' && (
-        <div className="policy-note policy-note-warn">
+        <div className="note note-warn">
           <Icon name="alert" size={15} />
-          <span>
-            Политика «только вручную»: доступны только технологии «Ручная работа» и «Без изменений».
-            Активное время можно уменьшать лишь как организационную гипотезу, не за счёт автоматизации.
-            Ожидание меняется отдельным допущением.
-          </span>
+          <span>Только вручную — автоматизация недоступна.</span>
         </div>
       )}
-      {humanReview && (
-        <div className="policy-note">
+      {humanReview && automated && (
+        <div className="note">
           <Icon name="info" size={15} />
-          <span>
-            Политика «с контролем человека»: автоматизированная технология требует конкретного
-            <code> human_control </code>— кто и как подтверждает результат.
-          </span>
+          <span>Нужен контроль человека: кто и как подтверждает результат.</span>
         </div>
       )}
 
@@ -163,88 +161,82 @@ export function ScenarioEditor({
           id="tech-select"
           value={draft.technology}
           onChange={(event) => update({ technology: event.target.value as OverrideDraft['technology'] })}
+          aria-invalid={invalid(techIssue)}
           data-testid="tech-select"
         >
           {allowedTech.map((tech) => (
             <option key={tech} value={tech}>{TECH_LABEL[tech]}</option>
           ))}
         </select>
-        <span className="field-hint">
-          {ACTION_LABEL[step.action_type]} · {decision.verdict === 'change' ? `анализ рекомендует: ${TECH_LABEL[decision.technology]}` : 'анализ не требует изменения'}
-        </span>
+        <FieldError issue={techIssue} />
       </div>
 
+      {(hasOverride || touched) && (
       <div className="field">
-        <label htmlFor="rationale-input">Обоснование выбора <span className="req">обязательно</span></label>
+        <label htmlFor="rationale-input">Обоснование<span className="req" aria-label="обязательно">*</span></label>
         <textarea
           id="rationale-input"
           rows={2}
           value={draft.rationale}
           onChange={(event) => update({ rationale: event.target.value })}
-          placeholder="Почему технология подходит именно этому этапу"
+          placeholder="Почему технология подходит этому этапу"
+          aria-invalid={invalid(rationaleIssue)}
           data-testid="rationale-input"
         />
+        <FieldError issue={rationaleIssue} />
       </div>
+      )}
 
-      <div className="time-block">
-        <TimeEditor
-          idPrefix="processing"
-          title="Активное время"
-          original={step.original_processing_min}
-          mode={draft.processingMode}
-          value={draft.processingValue}
-          factor={draft.processingFactor}
-          assumption={draft.processingAssumption}
-          factorPreview={factorPreview}
-          onMode={(mode) => {
-            const patch: Partial<OverrideDraft> = { processingMode: mode };
-            if (mode !== 'unchanged' && !draft.processingAssumption.trim() && !draft.processingValue && !draft.processingFactor) {
-              patch.processingAssumption = recommendedAssumption(decision, draft.technology);
-            }
-            update(patch);
-          }}
-          onValue={(value) => update({ processingValue: value })}
-          onFactor={(factor) => update({ processingFactor: factor })}
-          onAssumption={(value) => update({ processingAssumption: value })}
-          assumptionLabel="Допущение об изменении активного времени"
-          testId="processing"
-        />
-        <p className="time-note">Множитель всегда считается от исходного As-Is, не от промежуточного To-Be.</p>
-      </div>
+      <TimeEditor
+        idPrefix="processing"
+        title="Активное время"
+        original={step.original_processing_min}
+        mode={draft.processingMode}
+        value={draft.processingValue}
+        factor={draft.processingFactor}
+        assumption={draft.processingAssumption}
+        factorPreview={factorPreview}
+        onMode={(mode) => {
+          const patch: Partial<OverrideDraft> = { processingMode: mode };
+          if (mode !== 'unchanged' && !draft.processingAssumption.trim() && !draft.processingValue && !draft.processingFactor) {
+            patch.processingAssumption = recommendedAssumption(decision, draft.technology);
+          }
+          update(patch);
+        }}
+        onValue={(value) => update({ processingValue: value })}
+        onFactor={(factor) => update({ processingFactor: factor })}
+        onAssumption={(value) => update({ processingAssumption: value })}
+        assumptionLabel="Почему изменится время"
+        timeIssue={err('processing_min', 'processing_factor')}
+        assumptionIssue={err('processing_assumption')}
+        hint="Множитель считается от исходного As-Is"
+        testId="processing"
+      />
 
-      <div className="time-block">
-        <TimeEditor
-          idPrefix="waiting"
-          title="Ожидание"
-          original={step.original_waiting_min}
-          mode={draft.waitingMode}
-          value={draft.waitingValue}
-          factor={draft.waitingFactor}
-          assumption={draft.waitingAssumption}
-          factorPreview={waitFactorPreview}
-          onMode={(mode) => {
-            const patch: Partial<OverrideDraft> = { waitingMode: mode };
-            if (mode !== 'unchanged' && !draft.waitingAssumption.trim() && !draft.waitingValue && !draft.waitingFactor) {
-              patch.waitingAssumption = '';
-            }
-            update(patch);
-          }}
-          onValue={(value) => update({ waitingValue: value })}
-          onFactor={(factor) => update({ waitingFactor: factor })}
-          onAssumption={(value) => update({ waitingAssumption: value })}
-          assumptionLabel="Отдельное допущение об ожидании"
-          testId="waiting"
-        />
-        <p className="time-note time-note-warn">
-          Сокращение ожидания не выводится из автоматизации. Нужна отдельная организационная гипотеза:
-          очередь, регламент, сроки.
-        </p>
-      </div>
+      <TimeEditor
+        idPrefix="waiting"
+        title="Ожидание"
+        original={step.original_waiting_min}
+        mode={draft.waitingMode}
+        value={draft.waitingValue}
+        factor={draft.waitingFactor}
+        assumption={draft.waitingAssumption}
+        factorPreview={waitFactorPreview}
+        onMode={(mode) => update({ waitingMode: mode })}
+        onValue={(value) => update({ waitingValue: value })}
+        onFactor={(factor) => update({ waitingFactor: factor })}
+        onAssumption={(value) => update({ waitingAssumption: value })}
+        assumptionLabel="Почему сократится ожидание"
+        timeIssue={err('waiting_min', 'waiting_factor')}
+        assumptionIssue={err('waiting_assumption')}
+        hint="Автоматизация не сокращает ожидание: нужна отдельная организационная гипотеза"
+        testId="waiting"
+      />
 
       {(humanReview || draft.humanControl.trim() !== '') && (
         <div className="field">
           <label htmlFor="human-control">
-            Контроль человека {humanReview && automated && <span className="req">обязательно</span>}
+            Контроль человека{humanReview && automated && <span className="req" aria-label="обязательно">*</span>}
           </label>
           <textarea
             id="human-control"
@@ -252,27 +244,19 @@ export function ScenarioEditor({
             value={draft.humanControl}
             onChange={(event) => update({ humanControl: event.target.value })}
             placeholder="Кто проверяет результат и как подтверждает"
+            aria-invalid={invalid(humanIssue)}
             data-testid="human-control"
           />
-          <span className="field-hint">Например: специалист подтверждает извлечённые данные до дальнейшего использования.</span>
+          <FieldError issue={humanIssue} />
         </div>
       )}
 
-      {activeChanged && !draft.processingAssumption.trim() && (
-        <p className="inline-warning">Активное время изменено — добавьте допущение, иначе сценарий не пройдёт проверку.</p>
-      )}
-      {waitingChanged && !draft.waitingAssumption.trim() && (
-        <p className="inline-warning">Ожидание изменено — добавьте отдельное допущение.</p>
-      )}
-
-      <IssueList issues={localIssues} dense testId="scenario-errors" />
+      {otherIssues.map((issue, i) => <FieldError key={i} issue={issue} />)}
 
       <div className="editor-actions">
         <button type="button" className="btn btn-primary" onClick={apply} data-testid="apply-step">
-          Сохранить изменение
+          Сохранить
         </button>
-        {errors === 0 && hasOverride && <span className="editor-status"><Icon name="check" size={14} /> сценарий пересчитан</span>}
-        {errors > 0 && <span className="editor-status is-error">{errors} {plural(errors, 'ошибка', 'ошибки', 'ошибок')} в черновике</span>}
       </div>
     </div>
   );
@@ -298,6 +282,9 @@ function TimeEditor({
   onFactor,
   onAssumption,
   assumptionLabel,
+  timeIssue,
+  assumptionIssue,
+  hint,
   testId,
 }: {
   idPrefix: string;
@@ -313,14 +300,15 @@ function TimeEditor({
   onFactor: (value: string) => void;
   onAssumption: (value: string) => void;
   assumptionLabel: string;
+  timeIssue?: Issue;
+  assumptionIssue?: Issue;
+  hint: string;
   testId: string;
 }) {
+  const timeInvalid = timeIssue?.severity === 'error' || undefined;
   return (
     <div className="time-editor">
-      <div className="time-editor-head">
-        <span className="field-label">{title}</span>
-        <span className="muted">As-Is: {formatMinutes(original)}</span>
-      </div>
+      <span className="field-label" title={hint}>{title}</span>
       <div className="time-row">
         <select
           aria-label={`${title}: способ изменения`}
@@ -340,6 +328,7 @@ function TimeEditor({
             onChange={(event) => onValue(event.target.value)}
             placeholder={numberText(original)}
             aria-label={`${title}: значение в минутах`}
+            aria-invalid={timeInvalid}
             data-testid={`${testId}-value`}
           />
         )}
@@ -349,26 +338,30 @@ function TimeEditor({
             inputMode="decimal"
             value={factor}
             onChange={(event) => onFactor(event.target.value)}
-            placeholder="например, 0,5"
+            placeholder="0,5"
             aria-label={`${title}: множитель от As-Is`}
+            aria-invalid={timeInvalid}
             data-testid={`${testId}-factor`}
           />
         )}
       </div>
-      {mode === 'factor' && factorPreview && <p className="factor-preview">{factorPreview}</p>}
+      <FieldError issue={timeIssue} />
+      {mode === 'factor' && factorPreview && !timeIssue && <p className="factor-preview">{factorPreview}</p>}
       {mode !== 'unchanged' && (
-        <div className="field field-tight">
+        <div className="field">
           <label htmlFor={`${idPrefix}-assumption`}>
-            {assumptionLabel} <span className="req">обязательно</span>
+            {assumptionLabel}<span className="req" aria-label="обязательно">*</span>
           </label>
           <textarea
             id={`${idPrefix}-assumption`}
             rows={2}
             value={assumption}
             onChange={(event) => onAssumption(event.target.value)}
-            placeholder="Какая гипотеза объясняет изменение времени"
+            placeholder={hint}
+            aria-invalid={assumptionIssue?.severity === 'error' || undefined}
             data-testid={`${testId}-assumption`}
           />
+          <FieldError issue={assumptionIssue} />
         </div>
       )}
     </div>

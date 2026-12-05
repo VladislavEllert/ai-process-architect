@@ -5,11 +5,11 @@ import type {
   GoalPlan,
   ProcessSnapshot,
 } from '../core/model';
-import { computeKpi, formatMinutes, formatNumber, formatPercent, formatRub, reductionPercent, TECH_LABEL } from '../core';
+import { computeKpi, formatMinutes, formatPercent, reductionPercent, TECH_LABEL } from '../core';
 import { GOAL_KINDS, GOAL_KIND_LABEL, GOAL_KIND_PLACEHOLDER, GOAL_KIND_UNIT, LEVEL_LABEL, OUTCOME_TITLE, OUTCOME_TONE, type GoalKind } from '../lib/labels';
-import { formatContext, plural, safeMinutes } from '../lib/format';
+import { formatContext, plural, safeMinutes, signedMinutes } from '../lib/format';
 import { goalContextNote, goalInput, outcomeMessage, plansForLevels } from '../lib/goal';
-import { IssueList } from './IssueList';
+import { FieldError } from './IssueList';
 import { Icon } from './Icon';
 
 interface GoalViewProps {
@@ -48,119 +48,87 @@ export function GoalView({
   const selected = plans.find((p) => p.level === goalLevel);
   const plan = selected?.plan;
   const asIs = computeKpi(process.steps, context);
+  // The value error sits under the field; context errors (from To-Be) are listed below the form.
+  const valueIssue = input.issues.find((i) => i.path === '/goal/value' && i.severity === 'error');
+  const otherGoalIssues = input.issues.filter((i) => i !== valueIssue);
   const zeroRate = goalKind === 'saving_rub' && context.hourly_cost_rub === 0;
 
   return (
     <div className="view" id="panel-goal" role="tabpanel" aria-labelledby="tab-goal">
-      <div className="view-head">
-        <div>
-          <div className="eyebrow">Детерминированный план от As-Is</div>
-          <h1 className="view-title">Цель</h1>
-          <p className="view-sub">
-            Ядро строит минимальный набор рекомендованных изменений или доказывает, что цель
-            недостижима. Результат — обычный сценарий To-Be, который проходит проверку перед применением.
-          </p>
+      <h1 className="sr-only">Цель</h1>
+      <section className="goal-form" aria-label="Параметры цели">
+        <div className="field">
+          <label htmlFor="goal-kind">Что улучшаем</label>
+          <select
+            id="goal-kind"
+            value={goalKind}
+            onChange={(event) => onKindChange(event.target.value as GoalKind)}
+            data-testid="goal-kind"
+          >
+            {GOAL_KINDS.map((kind) => <option key={kind} value={kind}>{GOAL_KIND_LABEL[kind]}</option>)}
+          </select>
         </div>
-        <div className="view-actions">
-          <span className="badge">{formatContext(context.monthly_volume, context.hourly_cost_rub)}</span>
-          {contextOverridden && <span className="badge badge-warn">контекст изменён</span>}
-          <button type="button" className="btn btn-ghost btn-small" onClick={onOpenToBe}>Условия в To-Be</button>
-        </div>
-      </div>
-
-      <section className="goal-form panel" aria-label="Параметры цели">
-        <div className="goal-form-grid">
-          <div className="field">
-            <label htmlFor="goal-kind">Тип цели</label>
-            <select
-              id="goal-kind"
-              value={goalKind}
-              onChange={(event) => onKindChange(event.target.value as GoalKind)}
-              data-testid="goal-kind"
-            >
-              {GOAL_KINDS.map((kind) => <option key={kind} value={kind}>{GOAL_KIND_LABEL[kind]}</option>)}
-            </select>
+        <div className="field field-value">
+          <label htmlFor="goal-value">Цель</label>
+          <div className="input-with-unit">
+            <input
+              id="goal-value"
+              type="text"
+              inputMode="decimal"
+              value={goalValue}
+              onChange={(event) => onValueChange(event.target.value)}
+              placeholder={GOAL_KIND_PLACEHOLDER[goalKind]}
+              aria-describedby="goal-unit"
+              aria-invalid={valueIssue ? true : undefined}
+              data-testid="goal-value"
+            />
+            <span className="input-unit" id="goal-unit">{GOAL_KIND_UNIT[goalKind]}</span>
           </div>
-          <div className="field">
-            <label htmlFor="goal-value">Цель</label>
-            <div className="input-with-unit">
-              <input
-                id="goal-value"
-                type="text"
-                inputMode="decimal"
-                value={goalValue}
-                onChange={(event) => onValueChange(event.target.value)}
-                placeholder={GOAL_KIND_PLACEHOLDER[goalKind]}
-                aria-describedby="goal-unit"
-                data-testid="goal-value"
-              />
-              <span className="input-unit" id="goal-unit">{GOAL_KIND_UNIT[goalKind]}</span>
-            </div>
-          </div>
-          <div className="field">
-            <span className="field-label" id="goal-level-label">Уровень допущений</span>
-            <div className="segmented" role="radiogroup" aria-labelledby="goal-level-label">
-              {(['cautious', 'base', 'bold'] as const).map((level) => (
-                <button
-                  key={level}
-                  type="button"
-                  role="radio"
-                  aria-checked={goalLevel === level}
-                  className={goalLevel === level ? 'segment is-active' : 'segment'}
-                  onClick={() => onLevelChange(level)}
-                  data-testid={`goal-level-${level}`}
-                >
-                  {LEVEL_LABEL[level]}
-                </button>
-              ))}
-            </div>
-          </div>
+          <FieldError issue={valueIssue} />
         </div>
 
-        <div className="goal-context-line">
-          <span>
-            Условия: {formatNumber(context.monthly_volume)} заявок/мес · {formatRub(context.hourly_cost_rub)}/ч
-          </span>
-          <span className="muted">As-Is: {formatContext(process.monthly_volume, process.hourly_cost_rub)}</span>
-        </div>
-
-        {zeroRate && (
-          <div className="policy-note policy-note-warn" data-testid="goal-zero-rate">
-            <Icon name="alert" size={15} />
-            <span>Ставка равна 0 ₽/ч. Цель в рублях недостижима при любых изменениях — выберите цель по времени или задайте ставку в To-Be.</span>
+        {contextOverridden && (
+          <div className="note">
+            <Icon name="info" size={16} />
+            <span>
+              Считается по условиям из To-Be: {formatContext(context.monthly_volume, context.hourly_cost_rub)}.{' '}
+              <button type="button" className="btn btn-link" onClick={onOpenToBe}>Изменить</button>
+            </span>
           </div>
         )}
 
-        <IssueList issues={input.issues} testId="goal-errors" />
+        {zeroRate && (
+          <div className="note note-warn" data-testid="goal-zero-rate">
+            <Icon name="alert" size={16} />
+            <span>Ставка 0 ₽/ч — цель в рублях недостижима. Выберите цель по времени или задайте ставку в To-Be.</span>
+          </div>
+        )}
+
+        {otherGoalIssues.length > 0 && (
+          <div className="context-errors" data-testid="goal-errors">
+            {otherGoalIssues.map((issue, i) => <FieldError key={i} issue={issue} />)}
+          </div>
+        )}
       </section>
 
       {input.goal && input.issues.every((i) => i.severity !== 'error') ? (
         <>
-          <section className="level-grid" aria-label="Результаты по трём уровням допущений" data-testid="goal-levels">
+          <section className="level-grid" role="radiogroup" aria-label="Уровень допущений" data-testid="goal-levels">
             {plans.map(({ level, plan: p, error }) => (
               <button
                 key={level}
                 type="button"
-                className={`level-card${goalLevel === level ? ' is-selected' : ''}${error ? ' is-error' : ''}`}
+                role="radio"
+                className={`level-card${goalLevel === level ? ' is-selected' : ''}`}
                 onClick={() => onLevelChange(level)}
-                aria-pressed={goalLevel === level}
+                aria-checked={goalLevel === level}
                 data-testid={`goal-level-result-${level}`}
               >
-                <span className="level-card-head">
-                  <span className="level-name">{LEVEL_LABEL[level]}</span>
-                  {p && <span className={`badge badge-${OUTCOME_TONE[p.outcome]}`}>{OUTCOME_TITLE[p.outcome]}</span>}
-                </span>
+                <span className="level-name">{LEVEL_LABEL[level]}</span>
                 {error ? (
-                  <span className="level-error">{error}</span>
+                  <span className="level-status">Ошибка расчёта</span>
                 ) : p ? (
-                  <>
-                    <span className="level-metrics">
-                      <span><strong>{safeMinutes(p.available_reduction_min)}</strong><em>доступно</em></span>
-                      <span><strong>{safeMinutes(p.deficit_min)}</strong><em>дефицит</em></span>
-                      <span><strong>{p.steps.length}</strong><em>{plural(p.steps.length, 'этап', 'этапа', 'этапов')} в плане</em></span>
-                    </span>
-                    <span className="level-foot">{outcomeMessage(p, context)}</span>
-                  </>
+                  <span className={p.outcome === 'achievable' ? 'level-status tone-positive' : 'level-status'}>{levelStatus(p)}</span>
                 ) : null}
               </button>
             ))}
@@ -171,95 +139,82 @@ export function GoalView({
               {plan ? (
                 <>
                   <div className={`goal-outcome tone-${OUTCOME_TONE[plan.outcome]}`} data-testid="goal-outcome">
-                    <div className="goal-outcome-head">
-                      <span className="goal-outcome-icon"><Icon name={plan.outcome === 'achievable' ? 'check' : 'alert'} size={16} /></span>
-                      <div>
-                        <div className="eyebrow">Исход на уровне «{LEVEL_LABEL[plan.level]}»</div>
-                        <h2>{zeroRate ? 'Ставка 0 ₽/ч: цель в рублях невозможна' : OUTCOME_TITLE[plan.outcome]}</h2>
-                      </div>
-                    </div>
+                    <h2>
+                      <Icon name={plan.outcome === 'achievable' ? 'check' : 'alert'} size={20} />
+                      {zeroRate ? 'Ставка 0 ₽/ч: цель в рублях невозможна' : OUTCOME_TITLE[plan.outcome]}
+                    </h2>
                     <p>{outcomeMessage(plan, context)}</p>
                     {plan.outcome === 'achievable_at_bolder_level' && plan.bolder_level && (
-                      <button type="button" className="btn btn-secondary btn-small" onClick={() => onLevelChange(plan.bolder_level!)} data-testid="goal-switch-bolder">
+                      <button type="button" className="btn btn-secondary" onClick={() => onLevelChange(plan.bolder_level!)} data-testid="goal-switch-bolder">
                         Переключить на «{LEVEL_LABEL[plan.bolder_level]}»
                       </button>
                     )}
                   </div>
 
                   <div className="goal-metrics" data-testid="goal-metrics">
-                    <GoalMetric label="Нужно сократить" value={safeMinutes(plan.required_reduction_min)} hint="активное время, мин/заявку" />
-                    <GoalMetric label="Доступно рекомендованными" value={safeMinutes(plan.available_reduction_min)} hint="на выбранном уровне" />
-                    <GoalMetric label="Дефицит" value={safeMinutes(plan.deficit_min)} hint={Number.isFinite(plan.deficit_min) ? '0 — цель достижима' : 'невозможно при ставке 0'} />
-                    <GoalMetric label="Теоретическая граница цикла" value={safeMinutes(plan.theoretical_limit.cycle_min)} hint={`максимум сокращения ${safeMinutes(plan.theoretical_limit.reduction_min)}`} />
+                    <GoalMetric label="Нужно сократить" value={safeMinutes(plan.required_reduction_min)} hint="Активное время на одну заявку" />
+                    <GoalMetric label="Дают рекомендации" value={safeMinutes(plan.available_reduction_min)} hint={`На уровне «${LEVEL_LABEL[plan.level]}»`} />
+                    <GoalMetric label="Не хватает" value={safeMinutes(plan.deficit_min)} hint="0 — цель достижима" />
                   </div>
 
                   {plan.steps.length > 0 && (
-                    <div className="plan-table-wrap">
-                      <table className="plan-table">
-                        <caption className="sr-only">Минимальный план изменений</caption>
-                        <thead>
-                          <tr><th scope="col">Этап</th><th scope="col">Технология</th><th scope="col">Сокращение активного времени</th></tr>
-                        </thead>
-                        <tbody>
-                          {plan.steps.map((s) => {
-                            const step = process.steps.find((x) => x.step_id === s.step_id);
-                            return (
-                              <tr key={s.step_id} data-testid={`goal-step-${s.step_id}`}>
-                                <th scope="row">{step?.name ?? s.step_id}<span className="metric-hint">{s.step_id}</span></th>
-                                <td>{TECH_LABEL[s.technology]}</td>
-                                <td className="num">{formatMinutes(s.processing_reduction_min)}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                    <table className="plan-table">
+                      <caption className="sr-only">Минимальный план изменений</caption>
+                      <thead>
+                        <tr><th scope="col">Этап</th><th scope="col">Технология</th><th scope="col" className="num">Изменение</th></tr>
+                      </thead>
+                      <tbody>
+                        {plan.steps.map((s) => {
+                          const step = process.steps.find((x) => x.step_id === s.step_id);
+                          return (
+                            <tr key={s.step_id} data-testid={`goal-step-${s.step_id}`}>
+                              <th scope="row">{step?.name ?? s.step_id}</th>
+                              <td>{TECH_LABEL[s.technology]}</td>
+                              <td className="num tone-better">{signedMinutes(-s.processing_reduction_min)}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   )}
 
-                  <div className="goal-main-foot">
-                    <p className="goal-disclaimer">
-                      Эффект — сценарная гипотеза, не доказанный результат. План меняет только активное
-                      время; ожидание и стоимость внедрения не входят.
-                    </p>
-                    <div className="goal-actions">
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => onApplyPlan(plan)}
-                        disabled={!plan.scenario}
-                        data-testid="goal-apply"
-                      >
-                        {plan.scenario ? 'Применить в To-Be' : 'План недостижим'}
-                        {plan.scenario && <Icon name="arrow-right" size={15} />}
-                      </button>
-                      {plan.scenario && <span className="muted">Сценарий проверяется validateScenario перед применением</span>}
-                    </div>
+                  <div>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => onApplyPlan(plan)}
+                      disabled={!plan.scenario}
+                      title={plan.scenario ? 'Эффект — сценарная гипотеза. План меняет только активное время.' : 'Для этой цели плана нет'}
+                      data-testid="goal-apply"
+                    >
+                      Применить в To-Be
+                    </button>
                   </div>
                 </>
               ) : (
                 <div className="empty-inspector">
                   <Icon name="info" size={18} />
-                  <p>{selected?.error ?? 'Введите цель, чтобы ядро рассчитало результат.'}</p>
+                  <p>{selected?.error ?? 'Введите цель.'}</p>
                 </div>
               )}
             </section>
 
-            <aside className="goal-side">
-              <section className="panel goal-side-card" aria-label="Теоретическая граница" data-testid="goal-theoretical">
-                <div className="eyebrow">Теоретическая граница</div>
+            <aside className="goal-side panel">
+              <section className="section" aria-label="Теоретическая граница" data-testid="goal-theoretical"
+                title="Минимальный цикл, если активное время всех этапов, кроме ручных по политике, свести к нулю. На практике контроль человека её не допустит.">
+                <span className="label">Минимально возможный цикл</span>
                 <p className="big-number">{plan ? safeMinutes(plan.theoretical_limit.cycle_min) : '—'}</p>
-                <p className="muted">минимальный цикл, если активное время всех этапов, кроме manual_only, свести к нулю.</p>
                 {plan && (
                   <p className="muted">
-                    Максимум сокращения: {safeMinutes(plan.theoretical_limit.reduction_min)} · это {formatPercent(reductionPercent(asIs.cycle_minutes, plan.theoretical_limit.cycle_min))} цикла.
-                    На практике контроль человека её не допустит.
+                    −{safeMinutes(plan.theoretical_limit.reduction_min)} · −{formatPercent(reductionPercent(asIs.cycle_minutes, plan.theoretical_limit.cycle_min))} от As-Is
                   </p>
                 )}
               </section>
 
-              <section className="panel goal-side-card" aria-label="Крупнейшие ожидания" data-testid="goal-top-waits">
-                <div className="eyebrow">Крупнейшие ожидания</div>
-                {plan && plan.top_waits.length > 0 ? (
+              {plan && plan.top_waits.length > 0 && (
+                <section className="section" aria-label="Крупнейшие ожидания" data-testid="goal-top-waits"
+                  title="Ожидание план не меняет: его сокращают отдельным допущением в To-Be.">
+                  <span className="label">Крупнейшие ожидания</span>
                   <ul className="top-wait-list">
                     {plan.top_waits.map((w) => {
                       const step = process.steps.find((s) => s.step_id === w.step_id);
@@ -271,40 +226,45 @@ export function GoalView({
                       );
                     })}
                   </ul>
-                ) : (
-                  <p className="muted">Нет ожиданий или цель ещё не рассчитана.</p>
-                )}
-                <p className="muted">Ожидание не входит в план: его сокращает человек отдельным допущением в To-Be.</p>
-              </section>
+                </section>
+              )}
 
-              <section className="panel goal-side-card" aria-label="Ограничения плана" data-testid="goal-notes">
-                <div className="eyebrow">Ограничения</div>
-                <ul className="detail-list">
-                  {plan ? [...plan.notes, goalContextNote(plan)].map((note, i) => <li key={i}>{note}</li>) : <li>Введите корректную цель.</li>}
-                </ul>
-              </section>
+              {plan && (
+                <details className="disclosure" data-testid="goal-notes">
+                  <summary>Ограничения плана</summary>
+                  <ul className="detail-list">
+                    {[...plan.notes, goalContextNote(plan)].map((note, i) => <li key={i}>{note}</li>)}
+                  </ul>
+                </details>
+              )}
             </aside>
           </div>
         </>
       ) : (
-        <section className="goal-placeholder panel" data-testid="goal-placeholder">
+        <section className="goal-placeholder" data-testid="goal-placeholder">
           <Icon name="info" size={18} />
-          <div>
-            <strong>Введите цель, чтобы увидеть все четыре исхода и план.</strong>
-            <p>Например, сокращение цикла на 20% или целевой цикл в минутах. Ядро посчитает результат на трёх уровнях допущений.</p>
-          </div>
+          <p>Введите цель — например, сократить цикл на 20 %.</p>
         </section>
       )}
     </div>
   );
 }
 
+/** One short line per level card; the full explanation lives in the plan panel. */
+function levelStatus(plan: GoalPlan): string {
+  if (plan.outcome === 'achievable') {
+    return plan.steps.length === 0
+      ? 'Уже достигнута'
+      : `Достижима · ${plan.steps.length} ${plural(plan.steps.length, 'этап', 'этапа', 'этапов')}`;
+  }
+  return Number.isFinite(plan.deficit_min) ? `Не хватает ${safeMinutes(plan.deficit_min)}` : 'Недостижима';
+}
+
 function GoalMetric({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="goal-metric">
-      <span className="eyebrow">{label}</span>
+    <div className="stat" title={hint}>
+      <span className="label">{label}</span>
       <strong>{value}</strong>
-      <span className="muted">{hint}</span>
     </div>
   );
 }

@@ -43,7 +43,7 @@ export function formatSignalValue(signal: Signal): string {
 }
 
 export function formatContext(volume: number, rate: number): string {
-  return `${formatNumber(volume)} заявок/мес · ${formatRub(rate)}/ч`;
+  return `${formatNumber(volume)} заявок/мес · ${formatNumber(rate)} ₽/ч`;
 }
 
 export function formatStep(step: Step): string {

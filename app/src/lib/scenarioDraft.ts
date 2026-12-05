@@ -192,6 +192,6 @@ export function scenarioIsEmpty(scenario: Scenario): boolean {
 
 export const TIME_MODE_LABEL: Record<TimeMode, string> = {
   unchanged: 'Без изменений',
-  value: 'Прямое значение',
-  factor: 'Множитель от As-Is',
+  value: 'Задать минуты',
+  factor: 'Множитель',
 };

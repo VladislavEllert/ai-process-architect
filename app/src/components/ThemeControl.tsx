@@ -1,32 +1,20 @@
-import { useTheme, type ThemePref } from '../theme';
-import { Icon, type IconName } from './Icon';
-
-const LABEL: Record<ThemePref, string> = {
-  system: 'системная',
-  light: 'светлая',
-  dark: 'тёмная',
-};
-
-const ICON: Record<ThemePref, IconName> = {
-  system: 'monitor',
-  light: 'sun',
-  dark: 'moon',
-};
+import { useTheme } from '../theme';
+import { Icon } from './Icon';
 
 export function ThemeControl() {
   const { pref, nextPref, cycle } = useTheme();
+  const label = nextPref === 'dark' ? 'Включить тёмную тему' : 'Включить светлую тему';
   return (
     <button
       type="button"
-      className="btn btn-ghost theme-toggle"
+      className="icon-btn"
       onClick={cycle}
-      title={`Тема: ${LABEL[pref]}. Нажмите, чтобы выбрать ${LABEL[nextPref]}.`}
-      aria-label={`Тема: ${LABEL[pref]}. Переключить на ${LABEL[nextPref]}.`}
+      title={label}
+      aria-label={label}
       data-testid="theme-toggle"
       data-theme-pref={pref}
     >
-      <Icon name={ICON[pref]} size={15} />
-      <span className="theme-toggle-label">{LABEL[pref]}</span>
+      <Icon name={pref === 'dark' ? 'sun' : 'moon'} size={16} />
     </button>
   );
 }

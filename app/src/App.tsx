@@ -31,7 +31,7 @@ import { GoalView } from './components/GoalView';
 import { IssueList } from './components/IssueList';
 import { Icon } from './components/Icon';
 import { SAMPLES, type Sample } from './samples';
-import type { GoalKind } from './lib/labels';
+import { LEVEL_LABEL, type GoalKind } from './lib/labels';
 import { errorsOf, issueCounts, warningsOf } from './lib/issues';
 import { plural } from './lib/format';
 
@@ -52,8 +52,8 @@ export default function App() {
   const [tab, setTab] = useState<TabId>('as-is');
   const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
   const [scenario, setScenario] = useState<Scenario | null>(null);
-  const [stepIssues, setStepIssues] = useState<Issue[]>([]);
-  const [contextIssues, setContextIssues] = useState<Issue[]>([]);
+  const [, setStepIssues] = useState<Issue[]>([]);
+  const [, setContextIssues] = useState<Issue[]>([]);
   const [externalIssues, setExternalIssues] = useState<Issue[]>([]);
   const [scenarioRevision, setScenarioRevision] = useState(0);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -86,10 +86,8 @@ export default function App() {
     [process, scenario],
   );
   const contextOverridden = process && context ? isContextOverridden(process, context) : false;
-  const scenarioIssues = useMemo(
-    () => [...stepIssues, ...contextIssues, ...externalIssues],
-    [stepIssues, contextIssues, externalIssues],
-  );
+  // Field errors are shown next to their fields; the banner is only for imported or applied scenarios.
+  const scenarioIssues = externalIssues;
 
   useEffect(() => {
     if (!notice) return;
@@ -134,7 +132,7 @@ export default function App() {
       setImportIssues(result.warnings);
       setNotice({
         kind: 'ok',
-        text: `Загружен процесс «${result.value.name}»: ${result.value.steps.length} этапов. As-Is и анализ рассчитаны локально.`,
+        text: `Загружен «${result.value.name}»`,
       });
       return true;
     },
@@ -201,7 +199,7 @@ export default function App() {
       }
       if (options.bumpRevision) setScenarioRevision((v) => v + 1);
       if (!options.silent) {
-        setNotice({ kind: 'ok', text: options.successText ?? 'Сценарий проверен и применён. KPI пересчитаны.' });
+        setNotice({ kind: 'ok', text: options.successText ?? 'Сохранено, показатели пересчитаны.' });
       }
       return true;
     },
@@ -234,7 +232,7 @@ export default function App() {
   const handleResetStep = useCallback(() => {
     if (!process || !scenario || !selectedStepId) return;
     const next = withOverride(scenario, null, selectedStepId);
-    if (commitScenario(next, { silent: false, bumpRevision: true, successText: 'Изменение этапа сброшено.' })) {
+    if (commitScenario(next, { silent: false, bumpRevision: true, successText: 'Этап сброшен.' })) {
       setStepIssues([]);
     }
   }, [process, scenario, selectedStepId, commitScenario]);
@@ -247,7 +245,7 @@ export default function App() {
         silent: false,
         bumpRevision: true,
         clearDrafts: true,
-        successText: 'Сценарий сброшен: To-Be снова совпадает с As-Is. Исходный JSON не изменён.',
+        successText: 'Сценарий сброшен.',
       })
     ) {
       setStepIssues([]);
@@ -264,7 +262,7 @@ export default function App() {
       commitScenario(next, {
         silent: false,
         bumpRevision: true,
-        successText: 'Условия сравнения возвращены к исходным As-Is.',
+        successText: 'Условия возвращены к исходным.',
       })
     ) {
       setContextIssues([]);
@@ -289,15 +287,15 @@ export default function App() {
   const handleApplyRecommendations = useCallback(() => {
     if (!analysis || !process) return;
     if (analysis.verdict === 'improve') {
-      applyExternalScenario(analysis.recommended, 'Рекомендации проверены и применены в To-Be. Эффект — гипотеза, не доказанный результат.');
+      applyExternalScenario(analysis.recommended, 'Рекомендации применены в To-Be. Эффект — гипотеза, не измеренный результат.');
     } else {
-      applyExternalScenario(emptyScenario(process), 'Процесс оставлен как есть: сценарий пуст, To-Be совпадает с As-Is.');
+      applyExternalScenario(emptyScenario(process), 'Процесс оставлен как есть.');
     }
   }, [analysis, process, applyExternalScenario]);
 
   const handleKeepAsIs = useCallback(() => {
     if (!process) return;
-    applyExternalScenario(emptyScenario(process), 'Процесс оставлен как есть. To-Be совпадает с As-Is; ожидание и структура не изменены.');
+    applyExternalScenario(emptyScenario(process), 'Процесс оставлен как есть.');
   }, [process, applyExternalScenario]);
 
   const handleApplyPlan = useCallback(
@@ -306,7 +304,7 @@ export default function App() {
       const level = plan.level;
       applyExternalScenario(
         plan.scenario,
-        `План уровня «${level}» проверен и применён в To-Be. Это сценарная гипотеза, не доказанный результат.`,
+        `План «${LEVEL_LABEL[level]}» применён в To-Be. Эффект — гипотеза, не измеренный результат.`,
       );
     },
     [applyExternalScenario],
@@ -390,7 +388,7 @@ export default function App() {
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 0);
-    setNotice({ kind: 'ok', text: 'Сценарий экспортирован как JSON по to_be.schema.json.' });
+    setNotice({ kind: 'ok', text: 'Сценарий сохранён в JSON.' });
   }, [process, scenario]);
 
   const openProcessPicker = useCallback(() => processFileRef.current?.click(), []);
@@ -398,19 +396,13 @@ export default function App() {
 
   return (
     <div className="app" data-testid="app-shell">
-      <AppHeader process={process} onImport={openProcessPicker} />
+      <AppHeader process={process} onImport={openProcessPicker}>
+        {process && analysis && (
+          <Tabs active={tab} onChange={setTab} />
+        )}
+      </AppHeader>
 
-      {process && analysis && (
-        <Tabs
-          active={tab}
-          onChange={setTab}
-          process={process}
-          analysis={analysis}
-          scenario={scenario}
-        />
-      )}
-
-      <main className="app-main">
+      <main className="app-main container">
         {process && scenario && analysis && scenarioIssues.length > 0 && tab === 'to-be' && (
           <ScenarioAlert issues={scenarioIssues} />
         )}
@@ -520,18 +512,17 @@ function ScenarioAlert({ issues }: { issues: readonly Issue[] }) {
     counts.warnings > 0 ? `${counts.warnings} ${plural(counts.warnings, 'предупреждение', 'предупреждения', 'предупреждений')}` : null,
   ].filter(Boolean).join(', ');
   return (
-    <details className={`scenario-alert${counts.errors > 0 ? ' has-errors' : ''}`} open={counts.errors > 0} data-testid="scenario-alert">
+    <details className={`scenario-alert disclosure${counts.errors > 0 ? ' has-errors' : ''}`} open={counts.errors > 0} data-testid="scenario-alert">
       <summary>
         <Icon name={counts.errors > 0 ? 'alert' : 'info'} size={15} />
         <span>
           {counts.errors > 0
-            ? `Черновик сценария не применён: ${summary}. Показан последний валидный сценарий.`
-            : `Сценарий применён с предупреждениями: ${summary}.`}
+            ? `Изменение не применено: ${summary}. Расчёт — по последнему валидному сценарию.`
+            : `Сценарий применён, ${summary}.`}
         </span>
-        <span className="scenario-alert-hint">подробности</span>
       </summary>
-      {errors.length > 0 && <IssueList issues={errors} dense showCodes testId="scenario-errors-list" />}
-      {warnings.length > 0 && <IssueList issues={warnings} dense showCodes testId="scenario-warnings-list" />}
+      {errors.length > 0 && <IssueList issues={errors} dense showWhere testId="scenario-errors-list" />}
+      {warnings.length > 0 && <IssueList issues={warnings} dense showWhere testId="scenario-warnings-list" />}
     </details>
   );
 }

@@ -83,7 +83,10 @@ test('новый файл → As-Is → анализ → To-Be → пересч�
   await editor.getByTestId('rationale-input').fill('Согласование остаётся за руководителем фонда.');
   await editor.getByTestId('waiting-mode').selectOption('value');
   await editor.getByTestId('waiting-value').fill('40');
-  await expect(editor.getByTestId('scenario-errors')).toContainText('/waiting_assumption');
+  await expect(editor.locator('[data-error-path]')).toHaveCount(0);
+  await editor.getByTestId('apply-step').click();
+  await expect(editor.locator('[data-error-path$="/waiting_assumption"]')).toBeVisible();
+  await expect(editor.getByTestId('waiting-assumption')).toHaveAttribute('aria-invalid', 'true');
   await compare(page, '133 мин', '342 000,00 ₽');
   await editor.getByTestId('waiting-assumption').fill('Два окна согласования вместо одного.');
   await compare(page, '113 мин', '342 000,00 ₽');
@@ -132,10 +135,11 @@ test('некорректный процесс и сценарии не подм�
   await closeNotice(page);
   await step(page, 'condition').click();
   await page.getByTestId('human-control').fill('');
-  await expect(page.getByTestId('scenario-errors')).toContainText('/human_control');
+  await page.getByTestId('apply-step').click();
+  await expect(page.getByTestId('scenario-editor').locator('[data-error-path$="/human_control"]')).toBeVisible();
   await compare(page, '133 мин', '342 000,00 ₽');
   await page.getByTestId('human-control').fill('Хранитель сверяет извлечённое с актом.');
-  await expect(page.getByTestId('scenario-errors')).toHaveCount(0);
+  await expect(page.getByTestId('scenario-editor').locator('[data-error-path]')).toHaveCount(0);
 });
 
 test('цель показывает четыре исхода, валидный план и нулевую ставку', async ({ page }) => {
@@ -145,7 +149,7 @@ test('цель показывает четыре исхода, валидный 
   await page.getByTestId('goal-kind').selectOption('cycle_target_min');
   const goal = page.getByTestId('goal-value');
   const outcome = page.getByTestId('goal-outcome');
-  await page.getByTestId('goal-level-cautious').click();
+  await page.getByTestId('goal-level-result-cautious').click();
   await goal.fill('140');
   await expect(outcome).toContainText(/более смел/i);
   await expect(page.getByTestId('goal-apply')).toBeDisabled();
@@ -301,6 +305,23 @@ test('масштаб шрифта +15% ещё раз действует на о�
     (element) => Number.parseFloat(getComputedStyle(element).fontSize),
   );
   expect(await measure('body')).toBeCloseTo(13 * 1.15 * 1.15, 1);
-  expect(await measure('.kpi-value')).toBeCloseTo(19 * 1.15 * 1.15, 1);
+  expect(await measure('.metric-value')).toBeCloseTo(19 * 1.15 * 1.15, 1);
   expect(await measure('.node-name')).toBeCloseTo(13 * 1.15 * 1.15, 1);
+});
+test('ошибка ввода показывается у поля: без баннера, путей и кодов', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  await tab(page, 'to-be');
+  await page.getByTestId('context-volume').fill('300г');
+  await page.getByTestId('context-rate').fill('1100п');
+  const errors = page.getByTestId('context-issues');
+  await expect(errors).toContainText('Заявок в месяц: укажите целое число');
+  await expect(errors).toContainText('Ставка: введите число');
+  await expect(errors).not.toContainText(/\/|comparison_context|input\./);
+  await expect(page.getByTestId('context-volume')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByTestId('scenario-alert')).toHaveCount(0);
+  await assertMetric(page, 'cmp-cost-to-be', '585 000,00 ₽');
+  await page.getByTestId('context-volume').fill('300');
+  await page.getByTestId('context-rate').fill('1100');
+  await expect(page.getByTestId('context-issues')).toHaveCount(0);
 });

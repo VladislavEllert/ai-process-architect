@@ -1,11 +1,9 @@
-import type { Comparison, ProcessSnapshot, Scenario } from '../core/model';
-import { formatHours, formatMinutes, formatPercent, formatRub, reductionPercent } from '../core';
-import { formatContext, plural, signedHours, signedMinutes, signedPercent, signedRub } from '../lib/format';
+import type { Comparison } from '../core/model';
+import { formatHours, formatMinutes, formatRub, reductionPercent } from '../core';
+import { signedHours, signedMinutes, signedPercent, signedRub } from '../lib/format';
 
 interface CompareTableProps {
-  process: ProcessSnapshot;
   comparison: Comparison;
-  scenario: Scenario;
 }
 
 interface Row {
@@ -14,117 +12,103 @@ interface Row {
   hint: string;
   asIs: string;
   toBe: string;
-  delta: number;
-  deltaText: string;
+  /** Saving as defined by the rules: As-Is − To-Be, positive is better. */
+  saving: number;
+  change: string;
   percent: number | null;
 }
 
-export function CompareTable({ process, comparison, scenario }: CompareTableProps) {
+/** As-Is → To-Be on one row of cards. Shown values are changes of the metric (To-Be − As-Is). */
+export function CompareTable({ comparison }: CompareTableProps) {
   const { as_is: asIs, to_be: toBe, delta } = comparison;
   const rows: Row[] = [
     {
       key: 'active',
       label: 'Активное время',
-      hint: 'мин на заявку',
+      hint: 'Минуты работы на одну заявку',
       asIs: formatMinutes(asIs.active_minutes),
       toBe: formatMinutes(toBe.active_minutes),
-      delta: delta.active_saved_per_case_min,
-      deltaText: signedMinutes(delta.active_saved_per_case_min),
+      saving: delta.active_saved_per_case_min,
+      change: signedMinutes(-delta.active_saved_per_case_min),
       percent: delta.active_reduction_percent,
     },
     {
       key: 'waiting',
       label: 'Ожидание',
-      hint: 'мин на заявку',
+      hint: 'Минуты ожидания на одну заявку; в стоимость не входит',
       asIs: formatMinutes(asIs.waiting_minutes),
       toBe: formatMinutes(toBe.waiting_minutes),
-      delta: delta.waiting_saved_per_case_min,
-      deltaText: signedMinutes(delta.waiting_saved_per_case_min),
+      saving: delta.waiting_saved_per_case_min,
+      change: signedMinutes(-delta.waiting_saved_per_case_min),
       percent: reductionPercent(asIs.waiting_minutes, toBe.waiting_minutes),
     },
     {
       key: 'cycle',
       label: 'Полный цикл',
-      hint: 'работа + ожидание',
+      hint: 'Активное время + ожидание',
       asIs: formatMinutes(asIs.cycle_minutes),
       toBe: formatMinutes(toBe.cycle_minutes),
-      delta: delta.cycle_saved_per_case_min,
-      deltaText: signedMinutes(delta.cycle_saved_per_case_min),
+      saving: delta.cycle_saved_per_case_min,
+      change: signedMinutes(-delta.cycle_saved_per_case_min),
       percent: delta.cycle_reduction_percent,
     },
     {
       key: 'hours',
-      label: 'Трудозатраты',
-      hint: 'ч/мес',
+      label: 'Трудозатраты в месяц',
+      hint: 'Объём × активное время / 60',
       asIs: formatHours(asIs.monthly_labor_hours),
       toBe: formatHours(toBe.monthly_labor_hours),
-      delta: delta.monthly_labor_hours_saved,
-      deltaText: signedHours(delta.monthly_labor_hours_saved),
+      saving: delta.monthly_labor_hours_saved,
+      change: signedHours(-delta.monthly_labor_hours_saved),
       percent: reductionPercent(asIs.monthly_labor_hours, toBe.monthly_labor_hours),
     },
     {
       key: 'cost',
-      label: 'Стоимость труда',
-      hint: '₽/мес, валовая',
+      label: 'Стоимость труда в месяц',
+      hint: 'Часы × ставка; валовая оценка без затрат на внедрение',
       asIs: formatRub(asIs.monthly_labor_cost_rub),
       toBe: formatRub(toBe.monthly_labor_cost_rub),
-      delta: delta.gross_labor_saving_rub_per_month,
-      deltaText: signedRub(delta.gross_labor_saving_rub_per_month),
+      saving: delta.gross_labor_saving_rub_per_month,
+      change: signedRub(-delta.gross_labor_saving_rub_per_month),
       percent: reductionPercent(asIs.monthly_labor_cost_rub, toBe.monthly_labor_cost_rub),
     },
   ];
 
   return (
-    <section className="compare-card panel" id="tobe-compare" aria-label="Сравнение As-Is и To-Be" data-testid="tobe-compare">
-      <div className="compare-head">
-        <div>
-          <div className="eyebrow">Сравнение</div>
-          <h2 className="compare-title">As-Is <span className="compare-arrow">→</span> To-Be</h2>
-        </div>
-        <div className="compare-meta">
-          <span className="badge">As-Is — база</span>
-          <span className="muted">{formatContext(comparison.context.monthly_volume, comparison.context.hourly_cost_rub)}</span>
-          {comparison.context_overridden && <span className="badge badge-warn">контекст изменён</span>}
-          <span className="muted">исходно: {formatContext(process.monthly_volume, process.hourly_cost_rub)}</span>
-        </div>
-      </div>
-
-      <div className="compare-table-wrap">
-        <table className="compare-table">
-          <caption className="sr-only">Показатели As-Is, To-Be, эффект и процент изменения</caption>
-          <thead>
-            <tr>
-              <th scope="col" className="metric-col">Показатель</th>
-              <th scope="col" className="base-col">As-Is</th>
-              <th scope="col">To-Be</th>
-              <th scope="col">Эффект</th>
-              <th scope="col">Изменение</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.key} data-testid={`cmp-row-${row.key}`}>
-                <th scope="row">
-                  <span className="metric-label">{row.label}</span>
-                  <span className="metric-hint">{row.hint}</span>
-                </th>
-                <td className="base-col" data-testid={`cmp-${row.key}-as-is`} title={row.asIs}>{row.asIs}</td>
-                <td data-testid={`cmp-${row.key}-to-be`} title={row.toBe}>{row.toBe}</td>
-                <td className={row.delta > 0 ? 'delta-cell is-positive' : row.delta < 0 ? 'delta-cell is-negative' : 'delta-cell'} data-testid={`cmp-${row.key}-delta`} title={row.deltaText}>
-                  {row.deltaText}
-                </td>
-                <td className={row.percent === null ? 'pct-cell muted' : row.percent > 0 ? 'pct-cell is-positive' : row.percent < 0 ? 'pct-cell is-negative' : 'pct-cell'} data-testid={`cmp-${row.key}-pct`}>
-                  {row.percent === null ? 'не определён' : signedPercent(row.percent)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="compare-foot">
-        <span>Эффект = As-Is − To-Be. Положительное значение — высвобожденное время или условная экономия.</span>
-        <span>{scenario.step_overrides.length} {plural(scenario.step_overrides.length, 'этап', 'этапа', 'этапов')} в сценарии · {formatPercent(delta.active_reduction_percent)} активного времени</span>
-      </div>
+    <section
+      className="metric-grid"
+      id="tobe-compare"
+      aria-label="Сравнение As-Is и To-Be"
+      title="Эффект To-Be — сценарная гипотеза, а не измеренный результат"
+      data-testid="tobe-compare"
+    >
+      {rows.map((row) => {
+        const tone = row.saving > 0 ? ' is-better' : row.saving < 0 ? ' is-worse' : '';
+        return (
+          <div key={row.key} className="metric" title={row.hint} data-testid={`cmp-row-${row.key}`}>
+            <span className="metric-label">{row.label}</span>
+            <span className="metric-value" data-testid={`cmp-${row.key}-to-be`}>{row.toBe}</span>
+            {row.saving === 0 ? (
+              <span className="metric-foot">
+                без изменений
+                <span className="sr-only">
+                  <span data-testid={`cmp-${row.key}-delta`}>{row.change}</span>, было <span data-testid={`cmp-${row.key}-as-is`}>{row.asIs}</span>
+                </span>
+              </span>
+            ) : (
+              <span className="metric-foot">
+                <span className={`delta${tone}`}>
+                  <span data-testid={`cmp-${row.key}-delta`}>{row.change}</span>
+                  {row.percent !== null && (
+                    <span data-testid={`cmp-${row.key}-pct`}>{signedPercent(-row.percent)}</span>
+                  )}
+                </span>
+                <span>было <span data-testid={`cmp-${row.key}-as-is`}>{row.asIs}</span></span>
+              </span>
+            )}
+          </div>
+        );
+      })}
     </section>
   );
 }
