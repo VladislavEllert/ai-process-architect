@@ -216,7 +216,6 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 .delta { display: inline-flex; gap: 8px; font-weight: 500; }
 .delta.is-better { color: var(--positive); }
 .delta.is-worse { color: var(--negative); }
-.metric-note { grid-column: 1 / -1; padding: 12px 24px 0; text-align: center; border-top: 1px solid var(--border); color: var(--text-2); font-size: var(--fs-sm); }
 
 /* ─── Workspace: canvas + inspector ───────────────────────────────────────── */
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); gap: var(--gap); align-items: stretch; }
@@ -506,11 +505,10 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
     overflow: hidden;
   }
   .inspector-scroll .inspector-head { flex: 0 0 auto; }
-  /* One rule for the right panel on As-Is, Analysis and To-Be: it is exactly as
-     tall as the block beside it (graph or verdict + list), so tops and bottoms
-     line up; longer content scrolls inside the panel. The panel never sizes the
-     row, so picking a step or opening a block never resizes the page. */
-  .workspace > .inspector-scroll, .analysis-grid > .inspector-scroll { contain: size; align-self: stretch; }
+  /* Analysis: the step panel spans from the verdict card to the bottom of the list
+     and scrolls inside (it holds long disclosures). As-Is and To-Be have no inner
+     scroll: graph and panel grow together to the taller of the two. */
+  .analysis-grid > .inspector-scroll { contain: size; align-self: stretch; }
   .workspace .canvas-panel, .analysis-grid > .analysis-col { min-height: 480px; }
   .inspector-scroll .inspector-body {
     flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin;
@@ -552,7 +550,6 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
   .metric-grid > .metric { padding: 0 16px; }
   .metric-grid > .metric:nth-child(3n + 1) { border-left: 1px solid var(--border); }
   .metric-grid > .metric:nth-child(2n + 1) { border-left: 0; }
-  .metric-note { padding: 12px 16px 0; }
   .methodology-body .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .empty-state { min-height: 0; display: block; }
   .metric-value { font-size: var(--fs-md); }

@@ -74,9 +74,7 @@ test('новый файл → As-Is → анализ → To-Be → пересч�
   await assertMetric(page, 'cmp-active-to-be', '38 мин');
   await assertMetric(page, 'cmp-waiting-to-be', '95 мин');
   await compare(page, '133 мин', '342 000,00 ₽');
-  await expect(page.getByTestId('tobe-disclaimer')).toHaveText(
-    'Сценарная оценка. Экономия труда без учёта затрат на внедрение',
-  );
+  await expect(page.getByTestId('tobe-compare')).toHaveAttribute('title', /гипотеза.*без учёта затрат на внедрение, не ROI/);
   await capture(page, 'to-be-dark');
   await page.getByTestId('theme-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -777,7 +775,7 @@ test('позднее чтение процесса спрашивает по а�
   await compare(page, '133 мин', '342 000,00 ₽');
 });
 
-test('правая панель прокручивает тело, шапка и страница остаются на месте', async ({ page }) => {
+test('правая панель To-Be показывает редактор целиком, вровень со схемой', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 720 });
   await page.goto('/');
   await load(page);
@@ -786,26 +784,20 @@ test('правая панель прокручивает тело, шапка и
 
   const inspector = page.getByTestId('inspector');
   const body = inspector.locator('.inspector-body');
-  await expect.poll(() => body.evaluate((element) => element.scrollHeight > element.clientHeight + 4)).toBe(true);
   await expect(inspector.getByRole('heading', { name: 'Согласование выдачи' })).toBeVisible();
+  // No inner scroll: the whole editor is in the panel and the page scrolls as usual.
+  expect(await body.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+  const panel = (await inspector.boundingBox())!;
+  const canvas = (await page.locator('.canvas-panel').boundingBox())!;
+  expect(panel.y).toBeCloseTo(canvas.y, 0);
+  expect(panel.y + panel.height).toBeCloseTo(canvas.y + canvas.height, 0);
+
   await body.hover();
-  const headTop = (await inspector.locator('.inspector-head').boundingBox())!.y;
   const scrollY = await page.evaluate(() => window.scrollY);
-
-  await page.mouse.wheel(0, 120);
-  await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
-  expect((await inspector.locator('.inspector-head').boundingBox())!.y).toBeCloseTo(headTop, 0);
-
-  // Chaining is contained at both body edges: the page stays where it was.
-  await body.evaluate((element) => { element.scrollTop = element.scrollHeight; });
   await page.mouse.wheel(0, 300);
-  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
-  await body.evaluate((element) => { element.scrollTop = 0; });
-  await page.mouse.wheel(0, -300);
-  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollY);
 
-  // The last control stays reachable and Tab can leave the panel (no focus trap).
+  // The last control is reachable and Tab can leave the panel (no focus trap).
   const apply = body.getByTestId('apply-step');
   await apply.focus();
   await expect(apply).toBeFocused();
@@ -813,7 +805,7 @@ test('правая панель прокручивает тело, шапка и
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[data-testid="inspector"]')))).toBe(false);
 });
 
-test('длинная роль не выталкивает прокручиваемое тело панели', async ({ page }) => {
+test('длинная роль не раздувает шапку панели', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 720 });
   const source = JSON.parse(await readFile(fixture, 'utf8')) as {
     steps: Array<Record<string, unknown>>;
@@ -833,7 +825,7 @@ test('длинная роль не выталкивает прокручивае
   await expect(subline).toHaveAttribute('title', new RegExp(longRole.slice(0, 40)));
   const headHeight = (await head.boundingBox())!.height;
   expect(headHeight).toBeLessThan(180);
-  await expect.poll(() => body.evaluate((element) => element.scrollHeight > element.clientHeight + 4)).toBe(true);
+  await expect(body.getByTestId('apply-step')).toBeVisible();
 });
 
 test('на мобильном правая панель не запирает естественную прокрутку', async ({ page }) => {

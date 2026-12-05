@@ -137,7 +137,7 @@ describe('строка решения в «Анализе»', () => {
     const row = (id: string) => decisionRow(snapshot.steps.find((s) => s.step_id === id)!, a.decisions.find((d) => d.step_id === id)!, snapshot);
     expect(row('s1')).toEqual({ label: 'Правила и API', note: '−4,8 мин на заявку · 80 ч/мес', tone: 'change' });
     expect(row('s5')).toMatchObject({ label: 'Сократить ожидание', tone: 'wait' });
-    expect(row('s5').note).toMatch(/^Ожидание 120 мин — 38,3 % цикла$/);
+    expect(row('s5').note).toMatch(/^Ожидание 120 мин – 38,3 % цикла$/);
     expect(row('s4')).toEqual({ label: 'Без изменений', note: 'Только вручную по политике', tone: 'keep' });
   });
 });

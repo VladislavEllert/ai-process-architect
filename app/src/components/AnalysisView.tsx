@@ -286,7 +286,7 @@ function DecisionDetail({ decision, waitingAdded, onAddWaitingMeasure }: { decis
         <Block title="Альтернативы, риски и допущения">
           <SubList
             title="Отвергнутые альтернативы"
-            items={decision.rejected.map((r) => <><strong>{TECH_LABEL[r.technology]}</strong> — {r.reason}</>)}
+            items={decision.rejected.map((r) => <><strong>{TECH_LABEL[r.technology]}</strong> – {r.reason}</>)}
           />
           <SubList title="Риски" items={decision.risks} />
           <SubList title="Ограничения" items={decision.constraints} />

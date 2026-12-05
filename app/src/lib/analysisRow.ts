@@ -14,7 +14,7 @@ export interface DecisionRow {
 /** Строка списка в «Анализе»: решение и его причина без открытия карточки этапа. */
 export function decisionRow(step: Step, decision: StepDecision, process: ProcessSnapshot): DecisionRow {
   const cycle = process.steps.reduce((a, s) => a + s.processing_min + s.waiting_min, 0);
-  const waitNote = `ожидание ${formatMinutes(step.waiting_min)} — ${formatPercent(cycle > 0 ? (step.waiting_min / cycle) * 100 : null)} цикла`;
+  const waitNote = `ожидание ${formatMinutes(step.waiting_min)} – ${formatPercent(cycle > 0 ? (step.waiting_min / cycle) * 100 : null)} цикла`;
 
   if (decision.verdict === 'change' && decision.effect) {
     const saving = step.processing_min * (1 - decision.effect.base.processing_factor);

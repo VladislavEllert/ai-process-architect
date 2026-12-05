@@ -121,7 +121,6 @@ export function ToBeView({
           selectedStepId={selectedStepId}
           onSelect={onSelect}
           testId="inspector"
-          scroll
         >
           {step ? (
             <div className="inspector-body">

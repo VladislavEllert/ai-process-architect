@@ -80,7 +80,7 @@ export function CompareTable({ comparison }: CompareTableProps) {
       id="tobe-compare"
       tabIndex={-1}
       aria-label="Сравнение As-Is и To-Be"
-      title="Эффект To-Be — сценарная гипотеза, а не измеренный результат"
+      title="Сценарная оценка: эффект To-Be — гипотеза, а не измеренный результат. Экономия труда без учёта затрат на внедрение, не ROI."
       data-testid="tobe-compare"
     >
       {rows.map((row) => {
@@ -110,9 +110,6 @@ export function CompareTable({ comparison }: CompareTableProps) {
           </div>
         );
       })}
-      <p className="metric-note" data-testid="tobe-disclaimer">
-        Сценарная оценка. Экономия труда без учёта затрат на внедрение
-      </p>
     </section>
   );
 }
