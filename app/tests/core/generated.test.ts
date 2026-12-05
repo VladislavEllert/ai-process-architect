@@ -57,6 +57,9 @@ describe('синтетические валидные процессы', () => {
           expect(d.human_control).toBeTruthy();
         }
         expect(d.rationale.length).toBeGreaterThan(0);
+        // Мера против ожидания — ровно у узких мест; ручные этапы получают подсказки человеку.
+        expect(Boolean(d.waiting)).toBe(analysis.findings.some((f) => f.kind === 'waiting_bottleneck' && f.step_id === d.step_id));
+        if (step.automation_policy === 'manual_only') expect(d.human_support?.length).toBeGreaterThan(0);
       }
 
       // Цель → план отвечает на любую цель, не падает и не нарушает границу.

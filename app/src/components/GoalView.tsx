@@ -149,6 +149,25 @@ export function GoalView({
                         Переключить на «{LEVEL_LABEL[plan.bolder_level]}»
                       </button>
                     )}
+                    {plan.achievable_with_waiting_measures !== null && (
+                      <div className="goal-waiting" data-testid="goal-waiting-measures">
+                        <p>
+                          {plan.achievable_with_waiting_measures
+                            ? `${plan.outcome === 'beyond_theoretical_limit' ? 'Граница выше считается без изменения ожидания. ' : ''}Цель достижима, если применить рекомендации и добавить организационные меры по ожиданию (оба — базовый уровень):`
+                            : `Даже с организационными мерами по ожиданию (базовый уровень, −${safeMinutes(plan.waiting_measures.reduce((a, w) => a + w.reduction_min, 0))}) цели не достичь:`}
+                        </p>
+                        <ul className="detail-list">
+                          {plan.waiting_measures.map((w) => (
+                            <li key={w.step_id}>
+                              <strong>{process.steps.find((x) => x.step_id === w.step_id)?.name ?? w.step_id}</strong> — {w.measure}, −{safeMinutes(w.reduction_min)}
+                            </li>
+                          ))}
+                        </ul>
+                        {plan.achievable_with_waiting_measures && (
+                          <p className="muted">Меры добавляются на вкладке «Анализ» у этапа, затем — «Применить рекомендации»: меры при этом сохраняются. Это организационные гипотезы, не автоматизация.</p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="goal-metrics" data-testid="goal-metrics">

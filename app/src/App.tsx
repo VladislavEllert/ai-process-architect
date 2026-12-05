@@ -21,6 +21,9 @@ import {
   validateProcess,
   validateScenario,
   withOverride,
+  withWaitingMeasure,
+  hasOtherWaiting,
+  carryWaiting,
 } from './core';
 import { AppHeader } from './components/AppHeader';
 import { Tabs, type TabId } from './components/Tabs';
@@ -378,9 +381,13 @@ export default function App() {
   const handleApplyRecommendations = useCallback(() => {
     if (!analysis || !process) return;
     if (analysis.verdict === 'improve') {
-      const recommended: Scenario = scenario?.comparison_context
-        ? { ...analysis.recommended, comparison_context: scenario.comparison_context }
+      // Рекомендации ожидание не меняют: введённые человеком меры по ожиданию сохраняются.
+      const base: Scenario = scenario
+        ? { ...analysis.recommended, step_overrides: carryWaiting(analysis.recommended.step_overrides, scenario.step_overrides) }
         : analysis.recommended;
+      const recommended: Scenario = scenario?.comparison_context
+        ? { ...base, comparison_context: scenario.comparison_context }
+        : base;
       const replacesEdits = Boolean(
         scenario &&
           scenario.step_overrides.length > 0 &&
@@ -397,6 +404,28 @@ export default function App() {
       applyExternalScenario(emptyScenario(process), 'Процесс оставлен как есть.');
     }
   }, [analysis, process, scenario, applyExternalScenario]);
+
+  const handleAddWaitingMeasure = useCallback(
+    (stepId: string) => {
+      if (!analysis || !scenario) return;
+      const decision = analysis.decisions.find((d) => d.step_id === stepId);
+      if (!decision?.waiting) return;
+      const current = scenario.step_overrides.find((o) => o.step_id === stepId);
+      if (
+        hasOtherWaiting(current, decision) &&
+        !window.confirm('У этапа уже есть своё допущение об ожидании. Заменить его предложенной мерой?')
+      ) {
+        return;
+      }
+      const next = withOverride(scenario, withWaitingMeasure(current, decision, 'base'), stepId);
+      commitScenario(next, {
+        silent: false,
+        bumpRevision: true,
+        successText: 'Мера по ожиданию добавлена в To-Be. Это организационная гипотеза, не измеренный результат.',
+      });
+    },
+    [analysis, scenario, commitScenario],
+  );
 
   const handleKeepAsIs = useCallback(() => {
     if (!process || !scenario) return;
@@ -580,6 +609,8 @@ export default function App() {
             onApplyRecommendations={handleApplyRecommendations}
             onKeepAsIs={handleKeepAsIs}
             onOpenToBe={() => setTab('to-be')}
+            scenario={scenario}
+            onAddWaitingMeasure={handleAddWaitingMeasure}
           />
         )}
 
@@ -674,7 +705,20 @@ function overrideSignature(override: StepOverride): string {
 /** True when at least one saved step edit differs from what the new scenario would store. */
 function overridesWouldBeReplaced(existing: readonly StepOverride[], next: readonly StepOverride[]): boolean {
   const byStep = new Map(next.map((override) => [override.step_id, overrideSignature(override)]));
-  return existing.some((override) => byStep.get(override.step_id) !== overrideSignature(override));
+  return existing.some(
+    (override) => !waitingOnly(override) && byStep.get(override.step_id) !== overrideSignature(override),
+  );
+}
+
+/** A manual step with only a waiting assumption: recommendations keep the waiting part, nothing is lost. */
+function waitingOnly(o: StepOverride): boolean {
+  return (
+    (o.technology === 'manual' || o.technology === 'none') &&
+    o.processing_min === undefined &&
+    o.processing_factor === undefined &&
+    o.human_control === undefined &&
+    (o.waiting_min !== undefined || o.waiting_factor !== undefined)
+  );
 }
 
 function ScenarioAlert({ issues }: { issues: readonly Issue[] }) {

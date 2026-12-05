@@ -102,8 +102,23 @@ export const planForGoal: PlanForGoal = (process, analysis, goal, level, context
   const cands = candidates(process, analysis.decisions, level);
   const available = sum(cands);
   const required = requiredReduction(goal, asIs.cycle_minutes, context);
+  const cycleGoal = goal.kind === 'cycle_target_min' || goal.kind === 'cycle_reduction_pct';
+  // Меры считаются на базовом уровне — так их добавляет кнопка во вкладке «Анализ».
+  const stepById = new Map(process.steps.map((s) => [s.step_id, s]));
+  const waitingMeasures = analysis.decisions
+    .filter((d) => d.waiting && stepById.has(d.step_id))
+    .map((d) => {
+      const s = stepById.get(d.step_id)!;
+      return {
+        step_id: d.step_id,
+        measure: d.waiting!.measure,
+        reduction_min: s.waiting_min - s.waiting_min * d.waiting!.effect.base.waiting_factor,
+      };
+    })
+    .filter((w) => w.reduction_min > EPS);
+  const waitingGain = waitingMeasures.reduce((a, w) => a + w.reduction_min, 0);
   const notes: string[] = [
-    'Ожидание алгоритм не уменьшает: это гипотеза человека с отдельным допущением в редакторе To-Be.',
+    'План меняет только активное время. Ожидание сокращают организационные меры — отдельные гипотезы, которые человек добавляет во вкладке «Анализ».',
     'Теоретическая граница — активное время всех этапов, кроме ручных по политике, сведено к нулю; на практике контроль человека её не допустит.',
     ...(goal.kind === 'labor_hours_saved' || goal.kind === 'saving_rub'
       ? ['Ожидание не влияет на трудозатраты и стоимость: крупнейшие ожидания показаны для контекста, на эту цель они не работают.']
@@ -117,6 +132,8 @@ export const planForGoal: PlanForGoal = (process, analysis, goal, level, context
     available_reduction_min: available,
     theoretical_limit: { reduction_min: limitReduction, cycle_min: asIs.cycle_minutes - limitReduction },
     top_waits: topWaits,
+    waiting_measures: waitingMeasures,
+    achievable_with_waiting_measures: null,
     notes,
   };
 
@@ -170,6 +187,9 @@ export const planForGoal: PlanForGoal = (process, analysis, goal, level, context
   }
 
   const deficit = need - available;
+  // Сравниваем с базовыми рекомендациями: именно их и меры применяют кнопки во вкладке «Анализ».
+  const baseAvailable = sum(candidates(process, analysis.decisions, 'base'));
+  const withWaits = cycleGoal && waitingMeasures.length > 0 ? need <= baseAvailable + waitingGain + EPS : null;
   const later = ASSUMPTION_LEVELS.slice(ASSUMPTION_LEVELS.indexOf(level) + 1);
   const bolder = later.find((l) => sum(candidates(process, analysis.decisions, l)) + EPS >= need);
   const outcome = bolder
@@ -181,6 +201,7 @@ export const planForGoal: PlanForGoal = (process, analysis, goal, level, context
     ...base,
     outcome,
     ...(bolder ? { bolder_level: bolder } : {}),
+    achievable_with_waiting_measures: withWaits,
     required_reduction_min: need,
     deficit_min: deficit,
     steps: [],

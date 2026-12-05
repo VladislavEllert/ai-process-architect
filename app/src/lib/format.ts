@@ -68,3 +68,13 @@ export function plural(n: number, one: string, few: string, many: string): strin
 export const numberText = (v: number): string => String(v).replace('.', ',');
 
 export const factorText = (v: number): string => `×${numberText(v)}`;
+
+/** «в 2,5 раза быстрее» для множителя времени; пусто, если ускорения нет. */
+export function speedupText(v: number): string {
+  if (!(v > 0 && v < 1)) return '';
+  const k = Math.round((1 / v) * 10) / 10;
+  if (k < 1.1) return '';
+  // «в 2,5 раза», но «в 5 раз»: дробное число всегда с «раза».
+  const word = Number.isInteger(k) ? plural(k, 'раз', 'раза', 'раз') : 'раза';
+  return `в ${numberText(k)} ${word} быстрее`;
+}

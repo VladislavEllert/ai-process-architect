@@ -11,10 +11,22 @@ import type {
   StepDecision,
   StepOverride,
   Technology,
+  WaitingOption,
 } from '../model';
 import { isAutomated } from '../model';
 import { formatNumber, formatPercent } from '../format';
-import { CANDIDATES, EFFECTS, RISKS, TECH_LABEL, THRESHOLDS, isServiceRole } from './catalog';
+import {
+  CANDIDATES,
+  EFFECTS,
+  HUMAN_SUPPORT,
+  RISKS,
+  TECH_COMPLEXITY,
+  TECH_LABEL,
+  THRESHOLDS,
+  WAITING_MEASURES,
+  isServiceRole,
+  waitingEffect,
+} from './catalog';
 
 type S = ProcessSnapshot['steps'][number];
 
@@ -68,7 +80,7 @@ function facts(step: S, tech: Technology, totals: { active: number; cycle: numbe
 
 function signals(step: S, f: StepFacts): Signal[] {
   const out: Signal[] = [
-    { id: 'saving_min', label: 'Экономия активного времени (базово), мин на заявку', value: f.savingMin, unit: 'min', threshold: THRESHOLDS.minSavingMinPerCase, triggered: f.savingMin >= THRESHOLDS.minSavingMinPerCase },
+    { id: 'saving_min', label: 'Экономия активного времени (базово), мин на заявку', value: f.savingMin, unit: 'min', triggered: false },
     { id: 'saving_hours', label: 'Экономия трудозатрат (базово), ч/мес', value: f.savingHours, unit: 'hours_month', threshold: THRESHOLDS.minSavingHoursMonth, triggered: f.savingHours >= THRESHOLDS.minSavingHoursMonth },
     { id: 'saving_share', label: 'Доля экономии в активном времени процесса', value: f.savingShare, unit: 'share', threshold: THRESHOLDS.minSavingShareOfActive, triggered: f.savingShare >= THRESHOLDS.minSavingShareOfActive },
     { id: 'active_share', label: 'Доля этапа в активном времени', value: f.activeShare, unit: 'share', triggered: false },
@@ -85,19 +97,33 @@ function signals(step: S, f: StepFacts): Signal[] {
 /** Непройденные пороги существенности со значениями. */
 function failedThresholds(f: StepFacts): string[] {
   const out: string[] = [];
-  if (f.savingMin < THRESHOLDS.minSavingMinPerCase) out.push(`экономия ${min(f.savingMin)} на заявку меньше ${min(THRESHOLDS.minSavingMinPerCase)}`);
   if (f.savingHours < THRESHOLDS.minSavingHoursMonth) out.push(`экономия ${hrs(f.savingHours)} меньше ${hrs(THRESHOLDS.minSavingHoursMonth)}`);
   if (f.savingShare < THRESHOLDS.minSavingShareOfActive) out.push(`доля экономии ${pct2(f.savingShare)} активного времени меньше ${pct2(THRESHOLDS.minSavingShareOfActive)}`);
   return out;
 }
 
 const isSignificant = (f: StepFacts) =>
-  f.savingMin >= THRESHOLDS.minSavingMinPerCase &&
   f.savingHours >= THRESHOLDS.minSavingHoursMonth &&
   f.savingShare >= THRESHOLDS.minSavingShareOfActive;
 
 const isWaitingBottleneck = (step: S, f: StepFacts) =>
   step.waiting_min >= THRESHOLDS.waitingMinAbs && f.waitingShare >= THRESHOLDS.waitingShareOfCycle;
+
+function waitingOption(step: S): WaitingOption {
+  const m = WAITING_MEASURES[step.action_type];
+  return { measure: m.measure, actions: m.actions, effect: waitingEffect(m) };
+}
+
+function humanSupport(step: S): string[] {
+  const own = HUMAN_SUPPORT[step.action_type];
+  return own ?? HUMAN_SUPPORT.default;
+}
+
+const COMPLEXITY_TEXT = {
+  low: 'Самое простое достаточное решение: сложность внедрения низкая, результат воспроизводим и проверяется тестами.',
+  medium: 'Сложность внедрения средняя; более простой интеграции здесь нет.',
+  high: 'Сложность внедрения высокая: более простые правила и шаблоны с этой задачей не справляются (см. отвергнутые альтернативы).',
+} as const;
 
 function humanControl(step: S, tech: Technology): string | undefined {
   const role = step.role;
@@ -183,12 +209,13 @@ function decide(step: S, totals: { active: number; cycle: number }, volume: numb
   const sig = signals(step, f);
   const findings: Finding[] = [];
   const policyText = `Политика этапа: ${POLICY_RU[step.automation_policy]}.`;
+  const waiting = isWaitingBottleneck(step, f) ? waitingOption(step) : undefined;
 
-  if (isWaitingBottleneck(step, f)) {
+  if (waiting) {
     findings.push({
       kind: 'waiting_bottleneck',
       step_id: step.step_id,
-      title: `Заявка ждёт ${min(step.waiting_min)} — ${pct(f.waitingShare)} всего цикла. Автоматизация работы это ожидание не сокращает; нужна организационная гипотеза (очередь, регламент, сроки), которую вводит человек с отдельным допущением.`,
+      title: `Заявка ждёт ${min(step.waiting_min)} — ${pct(f.waitingShare)} всего цикла. Автоматизация работы это ожидание не сокращает; предложена организационная мера «${waiting.measure}» — её добавляет человек отдельным допущением.`,
       evidence: sig.filter((s) => s.id === 'waiting_min' || s.id === 'waiting_share'),
     });
   }
@@ -205,6 +232,7 @@ function decide(step: S, totals: { active: number; cycle: number }, volume: numb
     step_id: step.step_id,
     signals: sig,
     constraints: [policyText, 'Структура процесса и связи этапов не меняются.'],
+    ...(waiting ? { waiting } : {}),
   };
 
   if (step.automation_policy === 'manual_only') {
@@ -214,6 +242,7 @@ function decide(step: S, totals: { active: number; cycle: number }, volume: numb
         ...base, verdict: 'keep', technology: 'manual',
         rationale: 'Политика «только вручную» (manual_only): этап выполняет человек. Ожидание можно сокращать только организационной гипотезой.',
         rejected: rejectedFor(step, 'manual', f, volume, 'policy'), risks: [], assumptions: [],
+        human_support: humanSupport(step),
       },
     };
   }
@@ -222,7 +251,7 @@ function decide(step: S, totals: { active: number; cycle: number }, volume: numb
       findings,
       decision: {
         ...base, verdict: 'keep', technology: 'none',
-        rationale: `Роль «Сервис»: этап считаем уже автоматизированным, улучшение не требуется. Его ${min(step.processing_min)} на заявку учитываются в KPI как есть.${step.processing_min >= THRESHOLDS.minSavingMinPerCase && f.hoursMonth >= THRESHOLDS.minSavingHoursMonth ? ' Время заметное — проверьте, действительно ли этап выполняется автоматически.' : ''}`,
+        rationale: `Роль «Сервис»: этап считаем уже автоматизированным, улучшение не требуется. Его ${min(step.processing_min)} на заявку учитываются в KPI как есть.${step.processing_min >= THRESHOLDS.serviceNoticeMin && f.hoursMonth >= THRESHOLDS.minSavingHoursMonth ? ' Время заметное — проверьте, действительно ли этап выполняется автоматически.' : ''}`,
         rejected: rejectedFor(step, 'none', f, volume, 'service'), risks: [], assumptions: [],
       },
     };
@@ -237,6 +266,7 @@ function decide(step: S, totals: { active: number; cycle: number }, volume: numb
         ...base, verdict: 'keep', technology: 'manual',
         rationale: `Оставить ручным: ${CANDIDATES[step.action_type].why}.`,
         rejected: rejectedFor(step, 'manual', f, volume, 'manual_type'), risks: [], assumptions: [],
+        human_support: humanSupport(step),
       },
     };
   }
@@ -253,6 +283,7 @@ function decide(step: S, totals: { active: number; cycle: number }, volume: numb
 
   const cand = CANDIDATES[step.action_type];
   const eff = EFFECTS[tech]!;
+  const complexity = TECH_COMPLEXITY[tech];
   findings.push({
     kind: 'active_hotspot',
     step_id: step.step_id,
@@ -269,7 +300,8 @@ function decide(step: S, totals: { active: number; cycle: number }, volume: numb
       verdict: 'change',
       technology: tech,
       problem: `Много ручной работы: ${min(step.processing_min)} на заявку, ${hrs(f.hoursMonth)}.`,
-      rationale: `${TECH_LABEL[tech]}: ${why}.`,
+      rationale: `${TECH_LABEL[tech]}: ${why}.${complexity ? ` ${COMPLEXITY_TEXT[complexity]}` : ''}`,
+      ...(complexity ? { complexity } : {}),
       rejected: rejectedFor(step, tech, f, volume, 'change'),
       risks: RISKS[tech] ?? [],
       constraints: [...base.constraints, 'Ожидание этой рекомендацией не уменьшается.'],
@@ -297,6 +329,57 @@ export function overrideFor(d: StepDecision, level: 'cautious' | 'base' | 'bold'
     };
   }
   return { step_id: d.step_id, technology: d.technology, rationale: d.rationale };
+}
+
+/**
+ * Добавляет к изменению этапа организационную меру против ожидания: только waiting_factor и допущение.
+ * Активное время и технологию существующего изменения не трогает; прямое waiting_min заменяется множителем.
+ */
+export function withWaitingMeasure(current: StepOverride | undefined, d: StepDecision, level: 'cautious' | 'base' | 'bold' = 'base'): StepOverride {
+  if (!d.waiting) throw new Error(`withWaitingMeasure: у этапа ${d.step_id} нет узкого места ожидания`);
+  const e = d.waiting.effect[level];
+  // Без изменения этапа мера меняет только ожидание: автоматизацию она не включает.
+  const start: StepOverride = current ?? {
+    step_id: d.step_id,
+    technology: d.verdict === 'keep' ? d.technology : 'manual',
+    rationale: d.verdict === 'keep'
+      ? d.rationale
+      : `Организационная мера: ${d.waiting.measure}. Рекомендация «${TECH_LABEL[d.technology]}» пока не применена.`,
+  };
+  const { waiting_min: _drop, ...rest } = start;
+  return { ...rest, waiting_factor: e.waiting_factor, waiting_assumption: e.assumption };
+}
+
+/** Мера уже добавлена именно в предложенном виде (базовый уровень). */
+export function hasWaitingMeasure(current: StepOverride | undefined, d: StepDecision): boolean {
+  if (!current || !d.waiting) return false;
+  const e = d.waiting.effect.base;
+  return current.waiting_factor === e.waiting_factor && current.waiting_assumption === e.assumption && current.waiting_min === undefined;
+}
+
+/** У изменения есть своё допущение об ожидании, отличное от предложенной меры. */
+export function hasOtherWaiting(current: StepOverride | undefined, d: StepDecision): boolean {
+  if (!current) return false;
+  const any = current.waiting_min !== undefined || current.waiting_factor !== undefined;
+  return any && !hasWaitingMeasure(current, d);
+}
+
+/**
+ * Переносит допущения об ожидании из текущих изменений в новые (например, при «Применить рекомендации»):
+ * рекомендации ожидание не меняют, поэтому введённые человеком меры не должны теряться.
+ */
+export function carryWaiting(next: readonly StepOverride[], existing: readonly StepOverride[]): StepOverride[] {
+  const byStep = new Map(existing.map((o) => [o.step_id, o]));
+  return next.map((o) => {
+    const prev = byStep.get(o.step_id);
+    if (!prev || (prev.waiting_min === undefined && prev.waiting_factor === undefined) || o.waiting_min !== undefined || o.waiting_factor !== undefined) return o;
+    return {
+      ...o,
+      ...(prev.waiting_min !== undefined ? { waiting_min: prev.waiting_min } : {}),
+      ...(prev.waiting_factor !== undefined ? { waiting_factor: prev.waiting_factor } : {}),
+      ...(prev.waiting_assumption !== undefined ? { waiting_assumption: prev.waiting_assumption } : {}),
+    };
+  });
 }
 
 export const analyze: Analyze = (process) => {

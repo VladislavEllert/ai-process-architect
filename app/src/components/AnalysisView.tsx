@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
-import type { Analysis, ProcessSnapshot, Signal, StepDecision } from '../core/model';
-import { TECH_LABEL, THRESHOLDS } from '../core';
+import { useEffect, useRef, type ReactNode } from 'react';
+import type { Analysis, ProcessSnapshot, Scenario, Signal, StepDecision } from '../core/model';
+import { TECH_LABEL, THRESHOLDS, hasWaitingMeasure } from '../core';
 import { formatHours, formatMinutes, formatNumber, formatPercent } from '../core';
-import { factorText, formatSignalValue, plural, safeMinutes } from '../lib/format';
+import { factorText, formatSignalValue, plural, safeMinutes, speedupText } from '../lib/format';
 import { LEVEL_LABEL } from '../lib/labels';
 import { Icon } from './Icon';
 import { InspectorShell } from './Inspector';
@@ -15,6 +15,8 @@ interface AnalysisViewProps {
   onApplyRecommendations: () => void;
   onKeepAsIs: () => void;
   onOpenToBe: () => void;
+  scenario: Scenario | null;
+  onAddWaitingMeasure: (stepId: string) => void;
 }
 
 export function AnalysisView({
@@ -24,6 +26,8 @@ export function AnalysisView({
   onSelect,
   onApplyRecommendations,
   onKeepAsIs,
+  scenario,
+  onAddWaitingMeasure,
 }: AnalysisViewProps) {
   const step = process.steps.find((s) => s.step_id === selectedStepId) ?? process.steps[0];
   const decision = analysis.decisions.find((d) => d.step_id === step?.step_id);
@@ -90,7 +94,7 @@ export function AnalysisView({
                     <span className="decision-index">{index + 1}</span>
                     <span className="decision-name">{s.name}</span>
                     <span className={change ? 'decision-tech' : 'decision-tech is-keep'}>
-                      {change ? TECH_LABEL[d.technology] : 'Без изменений'}
+                      {change ? TECH_LABEL[d.technology] : d.waiting ? 'Сократить ожидание' : 'Без изменений'}
                     </span>
                   </button>
                 </li>
@@ -105,13 +109,14 @@ export function AnalysisView({
               <ol>
                 <li>Для типа действия выбирается кандидат технологии; для экспертного решения при объёме от {formatNumber(THRESHOLDS.mlMinMonthlyVolume)} заявок и доле ошибок от {formatPercent(THRESHOLDS.mlMinErrorRate * 100)} рассматривается классическое ML.</li>
                 <li>Политика имеет приоритет: <code>manual_only</code> остаётся ручной, роль «Сервис» считается уже автоматизированной, ответственные решения человека не автоматизируются.</li>
-                <li>Рекомендация выдаётся, только если базовая экономия проходит все три порога существенности одновременно.</li>
-                <li>Эффект — множитель активного времени по уровню допущения. Ожидание каталог не меняет никогда.</li>
-                <li>Долгое ожидание и доля ошибок — отдельные находки, а не автоматическое сокращение времени.</li>
+                <li>Рекомендация выдаётся, только если базовая экономия проходит оба порога существенности: часы в месяц и доля в активном времени. Минуты на заявку не порог — в массовом процессе и минута даёт сотни часов.</li>
+                <li>Кандидат для типа действия — самая простая технология, которая с ним справляется: правила и шаблоны там, где задача детерминирована; OCR, LLM и ML — только для неструктурированного текста и массовых решений. Сложность внедрения названа в обосновании.</li>
+                <li>Эффект — множитель активного времени по уровню допущения. Автоматизация ожидание не меняет.</li>
+                <li>Для долгого ожидания предлагается организационная мера по типу действия (сроки, очередь, комплектность). В рекомендации она не входит: человек добавляет её отдельной гипотезой.</li>
+                <li>На этапах, которые остаются за человеком, система подсказывает, что ему подготовить; время этапа при этом не сокращается.</li>
                 <li>Пороги и множители — раскрытые гипотезы команды, не измеренный эффект. Рекомендованный сценарий проверяется и применяется только по кнопке.</li>
               </ol>
               <dl className="facts">
-                <Threshold label="Экономия на заявку" value={formatMinutes(THRESHOLDS.minSavingMinPerCase)} />
                 <Threshold label="Экономия в месяц" value={formatHours(THRESHOLDS.minSavingHoursMonth)} />
                 <Threshold label="Доля от активного" value={formatPercent(THRESHOLDS.minSavingShareOfActive * 100)} />
                 <Threshold label="Долгое ожидание" value={formatMinutes(THRESHOLDS.waitingMinAbs)} />
@@ -134,7 +139,12 @@ export function AnalysisView({
         >
           {step && decision ? (
             <div className="inspector-body">
-              <DecisionDetail decision={decision} />
+              <DecisionDetail
+                key={decision.step_id}
+                decision={decision}
+                waitingAdded={hasWaitingMeasure(scenario?.step_overrides.find((o) => o.step_id === decision.step_id), decision)}
+                onAddWaitingMeasure={() => onAddWaitingMeasure(decision.step_id)}
+              />
             </div>
           ) : (
             <div className="inspector-body empty-inspector">
@@ -177,8 +187,15 @@ function SubList({ title, items }: { title: string; items: ReactNode[] }) {
   );
 }
 
-function DecisionDetail({ decision }: { decision: StepDecision }) {
+function DecisionDetail({ decision, waitingAdded, onAddWaitingMeasure }: { decision: StepDecision; waitingAdded: boolean; onAddWaitingMeasure: () => void }) {
   const change = decision.verdict === 'change';
+  const statusRef = useRef<HTMLParagraphElement | null>(null);
+  const wasAdded = useRef(waitingAdded);
+  useEffect(() => {
+    // The button disappears after a click: keep keyboard focus on the status that replaced it.
+    if (waitingAdded && !wasAdded.current) statusRef.current?.focus();
+    wasAdded.current = waitingAdded;
+  }, [waitingAdded]);
   const hasMore = decision.rejected.length + decision.risks.length + decision.constraints.length + decision.assumptions.length > 0;
   return (
     <div className="decision-detail" data-testid="decision-detail">
@@ -204,10 +221,52 @@ function DecisionDetail({ decision }: { decision: StepDecision }) {
               <div key={level} className="stat" title={decision.effect![level].assumption}>
                 <span className="label">{LEVEL_LABEL[level]}</span>
                 <strong>{factorText(decision.effect![level].processing_factor)}</strong>
+                <em>{speedupText(decision.effect![level].processing_factor)}</em>
               </div>
             ))}
           </div>
         </div>
+      )}
+
+      {decision.waiting && (
+        <div className="waiting-measure section" style={{ alignItems: 'stretch' }} data-testid="waiting-measure">
+          <span className="section-title">Как сократить ожидание: {decision.waiting.measure}</span>
+          <ul className="detail-list">{decision.waiting.actions.map((t, i) => <li key={i}>{t}</li>)}</ul>
+          <div className="effect-levels">
+            {(['cautious', 'base', 'bold'] as const).map((level) => (
+              <div key={level} className="stat" title={decision.waiting!.effect[level].assumption}>
+                <span className="label">{LEVEL_LABEL[level]}</span>
+                <strong>{factorText(decision.waiting!.effect[level].waiting_factor)}</strong>
+                <em>ожидания</em>
+              </div>
+            ))}
+          </div>
+          {waitingAdded ? (
+            <p className="muted" role="status" tabIndex={-1} ref={statusRef} data-testid="waiting-measure-added">
+              Мера добавлена в To-Be на базовом уровне. Убрать её можно в редакторе этапа во вкладке To-Be (поле «Ожидание») или сбросом этапа — он уберёт и остальные изменения этапа.
+            </p>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={onAddWaitingMeasure}
+              data-testid="add-waiting-measure"
+              title="Добавить в To-Be множитель ожидания на базовом уровне с текстом допущения. Это организационная гипотеза, не автоматизация."
+            >
+              Добавить в To-Be (базово)
+            </button>
+          )}
+        </div>
+      )}
+
+      {decision.human_support && decision.human_support.length > 0 && (
+        <details className="detail-block disclosure" data-testid="human-support">
+          <summary>Что подготовить человеку</summary>
+          <div className="detail-block-body">
+            <ul className="detail-list">{decision.human_support.map((t, i) => <li key={i}>{t}</li>)}</ul>
+            <p className="muted">Решение остаётся за человеком; время этапа в расчёте не сокращается.</p>
+          </div>
+        </details>
       )}
 
       <Block title="Признаки и пороги">

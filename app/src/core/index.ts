@@ -4,7 +4,7 @@ export { validateProcess, validateProcessValue } from './validate';
 export { computeKpi, computeDelta, resolveContext, isContextOverridden, reductionPercent } from './kpi';
 export { formatMinutes, formatHours, formatRub, formatPercent, formatNumber } from './format';
 export { parseScenario, validateScenario, applyScenario, compareKpi, exportScenario, withOverride, hasErrors } from './scenario';
-export { analyze, overrideFor } from './analysis';
+export { analyze, overrideFor, withWaitingMeasure, hasWaitingMeasure, hasOtherWaiting, carryWaiting } from './analysis';
 export { THRESHOLDS, EFFECTS, CANDIDATES, TECH_LABEL } from './analysis/catalog';
 export { planForGoal, validateGoal } from './goal';
 export { POLICY_RU } from './analysis';

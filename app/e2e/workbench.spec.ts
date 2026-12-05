@@ -466,6 +466,19 @@ test('рекомендации сохраняют условия сравнен�
   await editor.getByTestId('waiting-assumption').fill('Два окна согласования вместо одного.');
   await compare(page, '113 мин', '0,00 ₽');
 
+  // Recommendations never touch waiting, so the user's waiting assumption survives without a prompt.
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-apply').click();
+  expect(dialogs).toEqual([]);
+  await tab(page, 'to-be');
+  await compare(page, '113 мин', '0,00 ₽');
+
+  await step(page, 'request').click();
+  await editor.getByTestId('processing-mode').selectOption('value');
+  await editor.getByTestId('processing-value').fill('15');
+  await editor.getByTestId('processing-assumption').fill('Часть полей по-прежнему вводится вручную.');
+  await compare(page, '120 мин', '0,00 ₽');
+
   acceptDialog = false;
   await tab(page, 'analysis');
   await page.getByTestId('analysis-apply').click();
@@ -473,14 +486,14 @@ test('рекомендации сохраняют условия сравнен�
   await expect(page.getByTestId('tab-analysis')).toHaveAttribute('aria-selected', 'true');
   await tab(page, 'to-be');
   await expect(page.getByTestId('context-rate')).toHaveValue('0');
-  await compare(page, '113 мин', '0,00 ₽');
+  await compare(page, '120 мин', '0,00 ₽');
 
   acceptDialog = true;
   await tab(page, 'analysis');
   await page.getByTestId('analysis-apply').click();
   expect(dialogs).toHaveLength(2);
   await expect(page.getByTestId('context-rate')).toHaveValue('0');
-  await compare(page, '133 мин', '0,00 ₽');
+  await compare(page, '113 мин', '0,00 ₽');
 });
 
 test('общий сброс спрашивает подтверждение при изменённом контексте', async ({ page }) => {

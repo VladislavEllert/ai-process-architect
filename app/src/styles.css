@@ -316,6 +316,8 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 .detail-sub { display: flex; flex-direction: column; gap: 8px; }
 .human-control { padding-left: 16px; border-left: 2px solid var(--positive); }
 .human-control p { color: var(--text-2); }
+.waiting-measure { padding-left: 16px; border-left: 2px solid var(--warning); }
+.waiting-measure .btn { align-self: flex-start; }
 
 .signal-table, .plan-table { width: 100%; border-collapse: collapse; }
 .signal-table th, .signal-table td, .plan-table th, .plan-table td { padding: 8px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -523,3 +525,4 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+.goal-waiting { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }

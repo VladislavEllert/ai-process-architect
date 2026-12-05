@@ -219,6 +219,20 @@ export interface TechnologyEffect {
   assumption: string;
 }
 
+/** Эффект организационной меры для одного уровня: множитель ожидания. */
+export interface WaitingEffect {
+  waiting_factor: number;
+  /** Готовый текст для `waiting_assumption`. */
+  assumption: string;
+}
+
+/** Организационная мера против долгого ожидания; в рекомендованный сценарий не входит, её добавляет человек. */
+export interface WaitingOption {
+  measure: string;
+  actions: string[];
+  effect: Record<AssumptionLevel, WaitingEffect>;
+}
+
 export interface StepDecision {
   step_id: string;
   verdict: 'change' | 'keep';
@@ -233,6 +247,12 @@ export interface StepDecision {
   assumptions: string[];
   /** Эффект по уровням; только для `verdict: 'change'`. Ожидание не трогается. */
   effect?: Record<AssumptionLevel, TechnologyEffect>;
+  /** Мера против долгого ожидания; только для узкого места ожидания. */
+  waiting?: WaitingOption;
+  /** Что предложить человеку на этапе, который остаётся за ним; KPI не меняет. */
+  human_support?: string[];
+  /** Сложность внедрения выбранной технологии. */
+  complexity?: 'low' | 'medium' | 'high';
 }
 
 export interface Analysis {
@@ -291,6 +311,10 @@ export interface GoalPlan {
   scenario: Scenario | null;
   /** Крупнейшие ожидания — места для организационных изменений. */
   top_waits: { step_id: string; waiting_min: number }[];
+  /** Организационные меры по узким местам ожидания (базовый уровень): сколько они сокращают цикл. */
+  waiting_measures: { step_id: string; measure: string; reduction_min: number }[];
+  /** Достижима ли цель по циклу, если добавить эти меры к плану; `null` — цель не по циклу или уже достижима. */
+  achievable_with_waiting_measures: boolean | null;
   notes: string[];
 }
 
