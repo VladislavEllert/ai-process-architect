@@ -4,6 +4,7 @@ import { TECH_LABEL, THRESHOLDS, hasWaitingMeasure } from '../core';
 import { formatHours, formatMinutes, formatNumber, formatPercent } from '../core';
 import { factorText, formatSignalValue, plural, safeMinutes, speedupText } from '../lib/format';
 import { LEVEL_LABEL } from '../lib/labels';
+import { decisionRow } from '../lib/analysisRow';
 import { Icon } from './Icon';
 import { InspectorShell } from './Inspector';
 
@@ -80,7 +81,7 @@ export function AnalysisView({
               const d = analysis.decisions.find((x) => x.step_id === s.step_id);
               if (!d) return null;
               const selected = s.step_id === step?.step_id;
-              const change = d.verdict === 'change';
+              const row = decisionRow(s, d, process);
               return (
                 <li key={s.step_id}>
                   <button
@@ -91,10 +92,11 @@ export function AnalysisView({
                     data-testid={`analysis-decision-${s.step_id}`}
                   >
                     <span className="decision-index">{index + 1}</span>
-                    <span className="decision-name">{s.name}</span>
-                    <span className={change ? 'decision-tech' : 'decision-tech is-keep'}>
-                      {change ? TECH_LABEL[d.technology] : d.waiting ? 'Сократить ожидание' : 'Без изменений'}
+                    <span className="decision-text">
+                      <span className="decision-name">{s.name}</span>
+                      <span className="decision-note">{row.note}</span>
                     </span>
+                    <span className={`decision-tech is-${row.tone}`}>{row.label}</span>
                   </button>
                 </li>
               );
@@ -200,7 +202,7 @@ function DecisionDetail({ decision, waitingAdded, onAddWaitingMeasure }: { decis
     <div className="decision-detail" data-testid="decision-detail">
       <div className="section">
         <span className="label">{change ? 'Рекомендация' : 'Решение'}</span>
-        <span className="decision-verdict">{change ? TECH_LABEL[decision.technology] : 'Оставить как есть'}</span>
+        <span className="decision-verdict">{change ? TECH_LABEL[decision.technology] : decision.waiting ? 'Сократить ожидание' : 'Оставить как есть'}</span>
       </div>
       {decision.problem && <p className="detail-problem">{decision.problem}</p>}
       <p className="detail-rationale">{decision.rationale}</p>

@@ -304,13 +304,17 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 .decision-list li + li { border-top: 1px solid var(--border); }
 .decision-row {
   width: 100%; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 16px;
-  min-height: 56px; padding: 8px 24px; border: 0; background: transparent; text-align: left;
+  min-height: 64px; padding: 12px 24px; border: 0; background: transparent; text-align: left;
 }
 .decision-row:hover { background: var(--hover); }
 .decision-row.is-selected { background: var(--accent-soft); }
 .decision-index { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.decision-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .decision-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.decision-note { color: var(--text-2); font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .decision-tech { white-space: nowrap; font-weight: 500; }
+.decision-tech.is-change { color: var(--accent-text); }
+.decision-tech.is-wait { color: var(--warning); }
 .decision-tech.is-keep { color: var(--text-2); font-weight: 400; }
 
 .decision-detail { display: flex; flex-direction: column; gap: 16px; }
@@ -458,15 +462,13 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
 .empty-samples { display: flex; flex-direction: column; gap: 16px; }
 .sample-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .sample-card {
-  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 20px 48px 20px 24px; text-align: left;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: 20px 24px; text-align: left;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
   transition: border-color 0.12s;
 }
 .sample-card:hover { border-color: var(--accent); }
-.sample-go { position: absolute; top: 20px; right: 20px; color: var(--text-2); transition: color 0.12s, transform 0.12s; }
-.sample-card:hover .sample-go { color: var(--accent-text); transform: translateX(2px); }
 .sample-name { font-weight: 500; line-height: 1.35; }
-.sample-meta { color: var(--text-2); font-size: var(--fs-sm); }
+.sample-meta { padding-top: 12px; border-top: 1px solid var(--border); color: var(--text-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 
 /* ─── Toast ───────────────────────────────────────────────────────────────── */
 .toast {
@@ -543,7 +545,7 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
   .goal-form > .field:first-child { grid-column: auto; }
   .level-grid { gap: 8px; }
   .decision-row { padding: 12px 16px; gap: 0 12px; grid-template-columns: 24px minmax(0, 1fr); }
-  .decision-name { white-space: normal; }
+  .decision-name, .decision-note { white-space: normal; }
   .decision-tech { grid-column: 2; font-size: var(--fs-sm); white-space: normal; }
   .inspector-head { padding-left: 16px; }
   .inspector-body, .goal-main, .goal-side > * { padding: 16px; }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Issue } from '../core/model';
 import type { Sample } from '../samples';
 import { plural } from '../lib/format';
+import { formatNumber } from '../core';
 import { IssueList } from './IssueList';
 import { Icon } from './Icon';
 
@@ -93,8 +94,7 @@ export function EmptyState({
                 data-testid={`sample-${sample.id}`}
               >
                 <span className="sample-name">{sample.name}</span>
-                <span className="sample-meta">{sample.steps} {plural(sample.steps, 'этап', 'этапа', 'этапов')} · {sample.volume} заявок/мес</span>
-                <span className="sample-go" aria-hidden="true"><Icon name="arrow-right" size={16} /></span>
+                <span className="sample-meta">{sample.steps} {plural(sample.steps, 'этап', 'этапа', 'этапов')} · {formatNumber(sample.volume)} заявок/мес</span>
               </button>
             ))}
           </div>
