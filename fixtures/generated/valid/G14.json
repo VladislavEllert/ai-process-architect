@@ -1,0 +1,75 @@
+{
+  "process_id": "G14",
+  "name": "Ручная обработка платёжных поручений",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Очень большой объём: даже минуты дают сотни часов.",
+  "monthly_volume": 120000,
+  "hourly_cost_rub": 900,
+  "steps": [
+    {
+      "step_id": "s1",
+      "name": "Приём поручения",
+      "role": "Операционист",
+      "action_type": "data_entry",
+      "processing_min": 1.5,
+      "waiting_min": 2,
+      "error_rate": 0.01,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s2"
+      ],
+      "description": "Поручение из клиент-банка"
+    },
+    {
+      "step_id": "s2",
+      "name": "Контроль реквизитов",
+      "role": "Операционист",
+      "action_type": "rule_check",
+      "processing_min": 1.2,
+      "waiting_min": 3,
+      "error_rate": 0.02,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s3"
+      ],
+      "description": "БИК, счёт, ИНН по правилам"
+    },
+    {
+      "step_id": "s3",
+      "name": "Валютный контроль",
+      "role": "Специалист ВК",
+      "action_type": "expert_judgment",
+      "processing_min": 2,
+      "waiting_min": 30,
+      "error_rate": 0.06,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "s4"
+      ],
+      "description": "Есть размеченная история"
+    },
+    {
+      "step_id": "s4",
+      "name": "Проведение платежа",
+      "role": "Сервис",
+      "action_type": "data_entry",
+      "processing_min": 0.1,
+      "waiting_min": 1,
+      "error_rate": 0.001,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s5"
+      ]
+    },
+    {
+      "step_id": "s5",
+      "name": "Подтверждение клиенту",
+      "role": "Операционист",
+      "action_type": "notification",
+      "processing_min": 0.5,
+      "waiting_min": 1,
+      "error_rate": 0.005,
+      "automation_policy": "allow",
+      "next_steps": []
+    }
+  ]
+}

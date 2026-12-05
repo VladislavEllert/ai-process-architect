@@ -1,0 +1,46 @@
+{
+  "process_id": "G12",
+  "name": "Волонтёрская проверка заявок на грант",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Краевой случай: ставка 0 ₽ — денежная цель недостижима.",
+  "monthly_volume": 300,
+  "hourly_cost_rub": 0,
+  "steps": [
+    {
+      "step_id": "s1",
+      "name": "Регистрация заявки",
+      "role": "Волонтёр",
+      "action_type": "data_entry",
+      "processing_min": 10,
+      "waiting_min": 30,
+      "error_rate": 0.05,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s2"
+      ]
+    },
+    {
+      "step_id": "s2",
+      "name": "Проверка соответствия условиям",
+      "role": "Волонтёр",
+      "action_type": "rule_check",
+      "processing_min": 15,
+      "waiting_min": 60,
+      "error_rate": 0.06,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s3"
+      ]
+    },
+    {
+      "step_id": "s3",
+      "name": "Решение жюри",
+      "role": "Жюри",
+      "action_type": "expert_judgment",
+      "processing_min": 25,
+      "waiting_min": 1440,
+      "error_rate": 0.02,
+      "automation_policy": "manual_only",
+      "next_steps": []
+    }
+  ]
+}

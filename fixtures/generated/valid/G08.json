@@ -1,0 +1,21 @@
+{
+  "process_id": "G08",
+  "name": "Выдача справки об отсутствии задолженности",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Процесс из одного этапа.",
+  "monthly_volume": 1200,
+  "hourly_cost_rub": 900,
+  "steps": [
+    {
+      "step_id": "only",
+      "name": "Подготовка справки",
+      "role": "Операционист",
+      "action_type": "reporting",
+      "processing_min": 9,
+      "waiting_min": 30,
+      "error_rate": 0.02,
+      "automation_policy": "allow",
+      "next_steps": [],
+      "description": "Справка по стандартной форме"
+    }
+  ]
+}

@@ -1,0 +1,402 @@
+{
+  "process_id": "G09",
+  "name": "Ежегодная актуализация анкет корпоративных клиентов",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Максимальная длина цепочки — 30 этапов.",
+  "monthly_volume": 350,
+  "hourly_cost_rub": 1250,
+  "steps": [
+    {
+      "step_id": "a01",
+      "name": "Сбор данных (блок 1)",
+      "role": "Специалист",
+      "action_type": "data_lookup",
+      "processing_min": 2,
+      "waiting_min": 0,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a02"
+      ]
+    },
+    {
+      "step_id": "a02",
+      "name": "Проверка документа (блок 1)",
+      "role": "Специалист",
+      "action_type": "document_analysis",
+      "processing_min": 9,
+      "waiting_min": 13,
+      "error_rate": 0.022,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "a03"
+      ]
+    },
+    {
+      "step_id": "a03",
+      "name": "Контроль полноты (блок 1)",
+      "role": "Специалист",
+      "action_type": "rule_check",
+      "processing_min": 5,
+      "waiting_min": 26,
+      "error_rate": 0.039,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a04"
+      ]
+    },
+    {
+      "step_id": "a04",
+      "name": "Обновление карточки (блок 1)",
+      "role": "Операционист",
+      "action_type": "data_entry",
+      "processing_min": 12,
+      "waiting_min": 39,
+      "error_rate": 0.056,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a05"
+      ]
+    },
+    {
+      "step_id": "a05",
+      "name": "Оценка изменений (блок 1)",
+      "role": "Комплаенс-офицер",
+      "action_type": "expert_judgment",
+      "processing_min": 8,
+      "waiting_min": 2,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "a06"
+      ]
+    },
+    {
+      "step_id": "a06",
+      "name": "Запрос клиенту (блок 1)",
+      "role": "Менеджер",
+      "action_type": "notification",
+      "processing_min": 4,
+      "waiting_min": 15,
+      "error_rate": 0.09,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a07"
+      ]
+    },
+    {
+      "step_id": "a07",
+      "name": "Сбор данных (блок 2)",
+      "role": "Специалист",
+      "action_type": "data_lookup",
+      "processing_min": 11,
+      "waiting_min": 28,
+      "error_rate": 0.017,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a08"
+      ]
+    },
+    {
+      "step_id": "a08",
+      "name": "Проверка документа (блок 2)",
+      "role": "Специалист",
+      "action_type": "document_analysis",
+      "processing_min": 7,
+      "waiting_min": 41,
+      "error_rate": 0.034,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "a09"
+      ]
+    },
+    {
+      "step_id": "a09",
+      "name": "Контроль полноты (блок 2)",
+      "role": "Специалист",
+      "action_type": "rule_check",
+      "processing_min": 3,
+      "waiting_min": 4,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a10"
+      ]
+    },
+    {
+      "step_id": "a10",
+      "name": "Обновление карточки (блок 2)",
+      "role": "Операционист",
+      "action_type": "data_entry",
+      "processing_min": 10,
+      "waiting_min": 17,
+      "error_rate": 0.068,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a11"
+      ]
+    },
+    {
+      "step_id": "a11",
+      "name": "Оценка изменений (блок 2)",
+      "role": "Комплаенс-офицер",
+      "action_type": "expert_judgment",
+      "processing_min": 6,
+      "waiting_min": 30,
+      "error_rate": 0.085,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "a12"
+      ]
+    },
+    {
+      "step_id": "a12",
+      "name": "Запрос клиенту (блок 2)",
+      "role": "Менеджер",
+      "action_type": "notification",
+      "processing_min": 2,
+      "waiting_min": 43,
+      "error_rate": 0.012,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a13"
+      ]
+    },
+    {
+      "step_id": "a13",
+      "name": "Сбор данных (блок 3)",
+      "role": "Специалист",
+      "action_type": "data_lookup",
+      "processing_min": 9,
+      "waiting_min": 6,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a14"
+      ]
+    },
+    {
+      "step_id": "a14",
+      "name": "Проверка документа (блок 3)",
+      "role": "Специалист",
+      "action_type": "document_analysis",
+      "processing_min": 5,
+      "waiting_min": 19,
+      "error_rate": 0.046,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "a15"
+      ]
+    },
+    {
+      "step_id": "a15",
+      "name": "Контроль полноты (блок 3)",
+      "role": "Специалист",
+      "action_type": "rule_check",
+      "processing_min": 12,
+      "waiting_min": 32,
+      "error_rate": 0.063,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a16"
+      ]
+    },
+    {
+      "step_id": "a16",
+      "name": "Обновление карточки (блок 3)",
+      "role": "Операционист",
+      "action_type": "data_entry",
+      "processing_min": 8,
+      "waiting_min": 45,
+      "error_rate": 0.08,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a17"
+      ]
+    },
+    {
+      "step_id": "a17",
+      "name": "Оценка изменений (блок 3)",
+      "role": "Комплаенс-офицер",
+      "action_type": "expert_judgment",
+      "processing_min": 4,
+      "waiting_min": 8,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "a18"
+      ]
+    },
+    {
+      "step_id": "a18",
+      "name": "Запрос клиенту (блок 3)",
+      "role": "Менеджер",
+      "action_type": "notification",
+      "processing_min": 11,
+      "waiting_min": 21,
+      "error_rate": 0.024,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a19"
+      ]
+    },
+    {
+      "step_id": "a19",
+      "name": "Сбор данных (блок 4)",
+      "role": "Специалист",
+      "action_type": "data_lookup",
+      "processing_min": 7,
+      "waiting_min": 34,
+      "error_rate": 0.041,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a20"
+      ]
+    },
+    {
+      "step_id": "a20",
+      "name": "Проверка документа (блок 4)",
+      "role": "Специалист",
+      "action_type": "document_analysis",
+      "processing_min": 3,
+      "waiting_min": 47,
+      "error_rate": 0.058,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "a21"
+      ]
+    },
+    {
+      "step_id": "a21",
+      "name": "Контроль полноты (блок 4)",
+      "role": "Специалист",
+      "action_type": "rule_check",
+      "processing_min": 10,
+      "waiting_min": 10,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a22"
+      ]
+    },
+    {
+      "step_id": "a22",
+      "name": "Обновление карточки (блок 4)",
+      "role": "Операционист",
+      "action_type": "data_entry",
+      "processing_min": 6,
+      "waiting_min": 23,
+      "error_rate": 0.092,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a23"
+      ]
+    },
+    {
+      "step_id": "a23",
+      "name": "Оценка изменений (блок 4)",
+      "role": "Комплаенс-офицер",
+      "action_type": "expert_judgment",
+      "processing_min": 2,
+      "waiting_min": 36,
+      "error_rate": 0.019,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "a24"
+      ]
+    },
+    {
+      "step_id": "a24",
+      "name": "Запрос клиенту (блок 4)",
+      "role": "Менеджер",
+      "action_type": "notification",
+      "processing_min": 9,
+      "waiting_min": 49,
+      "error_rate": 0.036,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a25"
+      ]
+    },
+    {
+      "step_id": "a25",
+      "name": "Сбор данных (блок 5)",
+      "role": "Специалист",
+      "action_type": "data_lookup",
+      "processing_min": 5,
+      "waiting_min": 12,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a26"
+      ]
+    },
+    {
+      "step_id": "a26",
+      "name": "Проверка документа (блок 5)",
+      "role": "Специалист",
+      "action_type": "document_analysis",
+      "processing_min": 12,
+      "waiting_min": 25,
+      "error_rate": 0.07,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "a27"
+      ]
+    },
+    {
+      "step_id": "a27",
+      "name": "Контроль полноты (блок 5)",
+      "role": "Специалист",
+      "action_type": "rule_check",
+      "processing_min": 8,
+      "waiting_min": 38,
+      "error_rate": 0.087,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a28"
+      ]
+    },
+    {
+      "step_id": "a28",
+      "name": "Обновление карточки (блок 5)",
+      "role": "Операционист",
+      "action_type": "data_entry",
+      "processing_min": 4,
+      "waiting_min": 1,
+      "error_rate": 0.014,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a29"
+      ]
+    },
+    {
+      "step_id": "a29",
+      "name": "Оценка изменений (блок 5)",
+      "role": "Комплаенс-офицер",
+      "action_type": "expert_judgment",
+      "processing_min": 11,
+      "waiting_min": 14,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "a30"
+      ]
+    },
+    {
+      "step_id": "a30",
+      "name": "Запрос клиенту (блок 5)",
+      "role": "Менеджер",
+      "action_type": "notification",
+      "processing_min": 7,
+      "waiting_min": 27,
+      "error_rate": 0.048,
+      "automation_policy": "allow",
+      "next_steps": [
+        "a31"
+      ]
+    },
+    {
+      "step_id": "a31",
+      "name": "Лишний этап",
+      "role": "Менеджер",
+      "action_type": "notification",
+      "processing_min": 7,
+      "waiting_min": 27,
+      "error_rate": 0.048,
+      "automation_policy": "allow",
+      "next_steps": []
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "process_id": "G01",
+  "name": "Открытие расчётного счёта для ИП",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Типовой массовый процесс с документами и проверками.",
+  "monthly_volume": 2500,
+  "hourly_cost_rub": 1100,
+  "steps": [
+    {
+      "step_id": "s1",
+      "name": "Приём анкеты клиента",
+      "role": "Менеджер",
+      "action_type": "magic",
+      "processing_min": 12,
+      "waiting_min": 10,
+      "error_rate": 0.04,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s2"
+      ],
+      "description": "Перенос данных из веб-анкеты в учётную систему"
+    },
+    {
+      "step_id": "s2",
+      "name": "Проверка паспорта и свидетельства",
+      "role": "Специалист",
+      "action_type": "document_analysis",
+      "processing_min": 15,
+      "waiting_min": 30,
+      "error_rate": 0.07,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "s3"
+      ],
+      "description": "Сканы документов; итог подтверждает сотрудник"
+    },
+    {
+      "step_id": "s3",
+      "name": "Проверка по стоп-листам",
+      "role": "Специалист",
+      "action_type": "rule_check",
+      "processing_min": 6,
+      "waiting_min": 20,
+      "error_rate": 0.01,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s4"
+      ],
+      "description": "Сверка с внутренними списками по правилам"
+    },
+    {
+      "step_id": "s4",
+      "name": "Запрос выписки из реестра",
+      "role": "Специалист",
+      "action_type": "data_lookup",
+      "processing_min": 7,
+      "waiting_min": 45,
+      "error_rate": 0.02,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s5"
+      ],
+      "description": "Получение сведений из внешнего реестра"
+    },
+    {
+      "step_id": "s5",
+      "name": "Оценка риска клиента",
+      "role": "Комплаенс-офицер",
+      "action_type": "expert_judgment",
+      "processing_min": 20,
+      "waiting_min": 240,
+      "error_rate": 0.03,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "s6"
+      ],
+      "description": "Ответственное решение специалиста комплаенса"
+    },
+    {
+      "step_id": "s6",
+      "name": "Открытие счёта в АБС",
+      "role": "Операционист",
+      "action_type": "data_entry",
+      "processing_min": 8,
+      "waiting_min": 15,
+      "error_rate": 0.02,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s7"
+      ],
+      "description": "Заведение счёта по заполненной карточке"
+    },
+    {
+      "step_id": "s7",
+      "name": "Уведомление клиента",
+      "role": "Менеджер",
+      "action_type": "notification",
+      "processing_min": 4,
+      "waiting_min": 5,
+      "error_rate": 0.01,
+      "automation_policy": "allow",
+      "next_steps": [],
+      "description": "Стандартное письмо с реквизитами"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "process_id": "G06",
+  "name": "Рассмотрение реструктуризации долга",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Все этапы — ответственные решения; автоматизация недопустима.",
+  "monthly_volume": 150,
+  "hourly_cost_rub": 1800,
+  "steps": [
+    {
+      "step_id": "s1",
+      "name": "Беседа с заёмщиком",
+      "role": "Кредитный менеджер",
+      "action_type": "expert_judgment",
+      "processing_min": 40,
+      "waiting_min": 120,
+      "error_rate": 0.02,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "s2"
+      ],
+      "description": "Выяснение причин"
+    },
+    {
+      "step_id": "s2",
+      "name": "Анализ финансового положения",
+      "role": "Риск-аналитик",
+      "action_type": "expert_judgment",
+      "processing_min": 60,
+      "waiting_min": 480,
+      "error_rate": 0.03,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "s3"
+      ],
+      "description": "Индивидуальная оценка"
+    },
+    {
+      "step_id": "s3",
+      "name": "Решение кредитного комитета",
+      "role": "Кредитный комитет",
+      "action_type": "approval",
+      "processing_min": 30,
+      "waiting_min": 2880,
+      "error_rate": 0.01,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "s4"
+      ],
+      "description": "Коллегиальное решение"
+    },
+    {
+      "step_id": "s4",
+      "name": "Подписание дополнительного соглашения",
+      "role": "Кредитный менеджер",
+      "action_type": "approval",
+      "processing_min": 20,
+      "waiting_min": 240,
+      "error_rate": 0.01,
+      "automation_policy": "manual_only",
+      "next_steps": [],
+      "description": "Подпись с клиентом"
+    }
+  ]
+}

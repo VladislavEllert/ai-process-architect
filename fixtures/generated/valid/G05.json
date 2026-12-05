@@ -1,0 +1,77 @@
+{
+  "process_id": "G05",
+  "name": "Выпуск корпоративной карты сотруднику клиента",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Цикл определяется ожиданием, а не работой.",
+  "monthly_volume": 800,
+  "hourly_cost_rub": 1000,
+  "steps": [
+    {
+      "step_id": "s1",
+      "name": "Приём заявки от клиента",
+      "role": "Менеджер",
+      "action_type": "data_entry",
+      "processing_min": 6,
+      "waiting_min": 20,
+      "error_rate": 0.03,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s2"
+      ],
+      "description": "Заявка из интернет-банка"
+    },
+    {
+      "step_id": "s2",
+      "name": "Проверка полномочий подписанта",
+      "role": "Специалист",
+      "action_type": "rule_check",
+      "processing_min": 5,
+      "waiting_min": 120,
+      "error_rate": 0.02,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s3"
+      ],
+      "description": "Проверка по карточке образцов подписей"
+    },
+    {
+      "step_id": "s3",
+      "name": "Согласование лимитов",
+      "role": "Руководитель",
+      "action_type": "approval",
+      "processing_min": 4,
+      "waiting_min": 1440,
+      "error_rate": 0.01,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "s4"
+      ],
+      "description": "Окно согласования раз в сутки"
+    },
+    {
+      "step_id": "s4",
+      "name": "Заказ выпуска карты",
+      "role": "Специалист",
+      "action_type": "data_entry",
+      "processing_min": 3,
+      "waiting_min": 4320,
+      "error_rate": 0.01,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s5"
+      ],
+      "description": "Изготовление у процессинга"
+    },
+    {
+      "step_id": "s5",
+      "name": "Уведомление о готовности",
+      "role": "Менеджер",
+      "action_type": "notification",
+      "processing_min": 2,
+      "waiting_min": 60,
+      "error_rate": 0.01,
+      "automation_policy": "allow",
+      "next_steps": [],
+      "description": "Сообщение клиенту"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "process_id": "ЗАЯВКА-Ё",
+  "name": "Обработка заявки с кириллическими идентификаторами",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Нестандартные step_id и дробные минуты.",
+  "monthly_volume": 700,
+  "hourly_cost_rub": 1150.5,
+  "steps": [
+    {
+      "step_id": "приём",
+      "name": "Приём заявки",
+      "role": "Оператор",
+      "action_type": "data_entry",
+      "processing_min": 3.75,
+      "waiting_min": 12.5,
+      "error_rate": 0.035,
+      "automation_policy": "allow",
+      "next_steps": [
+        "проверка-1"
+      ]
+    },
+    {
+      "step_id": "проверка-1",
+      "name": "Проверка анкеты",
+      "role": "Специалист",
+      "action_type": "document_analysis",
+      "processing_min": 11.25,
+      "waiting_min": 33.3,
+      "error_rate": 0.065,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "итог"
+      ]
+    },
+    {
+      "step_id": "итог",
+      "name": "Итоговое письмо",
+      "role": "Специалист",
+      "action_type": "reporting",
+      "processing_min": 6.5,
+      "waiting_min": 4.25,
+      "error_rate": 0.015,
+      "automation_policy": "human_review",
+      "next_steps": []
+    }
+  ]
+}

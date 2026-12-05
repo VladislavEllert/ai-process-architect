@@ -1,0 +1,91 @@
+{
+  "process_id": "G03",
+  "name": "Потребительский кредит: решение по заявке",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Массовые экспертные решения с заметной долей ошибок — кандидат на ML-поддержку.",
+  "monthly_volume": 6000,
+  "hourly_cost_rub": 1300,
+  "steps": [
+    {
+      "step_id": "s1",
+      "name": "Заполнение заявки",
+      "role": "Сервис",
+      "action_type": "data_entry",
+      "processing_min": 0.5,
+      "waiting_min": 0.5,
+      "error_rate": 0.01,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s2"
+      ],
+      "description": "Онлайн-форма, данные приходят по API"
+    },
+    {
+      "step_id": "s2",
+      "name": "Проверка справки о доходах",
+      "role": "Андеррайтер",
+      "action_type": "document_analysis",
+      "processing_min": 12,
+      "waiting_min": 40,
+      "error_rate": 0.08,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "s3"
+      ],
+      "description": "Справки в свободной форме"
+    },
+    {
+      "step_id": "s3",
+      "name": "Запрос кредитной истории",
+      "role": "Андеррайтер",
+      "action_type": "data_lookup",
+      "processing_min": 4,
+      "waiting_min": 15,
+      "error_rate": 0.02,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s4"
+      ],
+      "description": "Запрос в бюро кредитных историй"
+    },
+    {
+      "step_id": "s4",
+      "name": "Оценка платёжеспособности",
+      "role": "Андеррайтер",
+      "action_type": "expert_judgment",
+      "processing_min": 16,
+      "waiting_min": 90,
+      "error_rate": 0.07,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "s5"
+      ],
+      "description": "Решение андеррайтера, есть история решений"
+    },
+    {
+      "step_id": "s5",
+      "name": "Утверждение лимита",
+      "role": "Руководитель группы",
+      "action_type": "approval",
+      "processing_min": 5,
+      "waiting_min": 180,
+      "error_rate": 0.01,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "s6"
+      ],
+      "description": "Подпись ответственного"
+    },
+    {
+      "step_id": "s6",
+      "name": "Уведомление клиента",
+      "role": "Сервис",
+      "action_type": "notification",
+      "processing_min": 0.2,
+      "waiting_min": 0.1,
+      "error_rate": 0.001,
+      "automation_policy": "allow",
+      "next_steps": [],
+      "description": "Автоматическое SMS"
+    }
+  ]
+}

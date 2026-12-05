@@ -1,0 +1,56 @@
+{
+  "process_id": "G10",
+  "name": "Внутренний запрос на доступ к системе",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Нестандартные типы действий и пропущенные error_rate.",
+  "monthly_volume": 900,
+  "hourly_cost_rub": 1050,
+  "steps": [
+    {
+      "step_id": "request",
+      "name": "Заявка в сервис-деск",
+      "role": "Сотрудник",
+      "action_type": "other",
+      "processing_min": 4,
+      "waiting_min": 10,
+      "automation_policy": "allow",
+      "next_steps": [
+        "owner"
+      ]
+    },
+    {
+      "step_id": "owner",
+      "name": "Согласование владельцем ресурса",
+      "role": "Владелец ресурса",
+      "action_type": "approval",
+      "processing_min": 3,
+      "waiting_min": 300,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "grant"
+      ]
+    },
+    {
+      "step_id": "grant",
+      "name": "Выдача прав",
+      "role": "Администратор",
+      "action_type": "other",
+      "processing_min": 7,
+      "waiting_min": 60,
+      "automation_policy": "allow",
+      "next_steps": [
+        "notify"
+      ],
+      "description": "Ручные действия в нескольких консолях"
+    },
+    {
+      "step_id": "notify",
+      "name": "Сообщение сотруднику",
+      "role": "Администратор",
+      "action_type": "notification",
+      "processing_min": 2,
+      "waiting_min": 5,
+      "automation_policy": "allow",
+      "next_steps": []
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "process_id": "G13",
+  "name": "Приём первичных документов от поставщиков",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Ввод данных под контролем человека (human_review на data_entry).",
+  "monthly_volume": 3000,
+  "hourly_cost_rub": 850,
+  "steps": [
+    {
+      "step_id": "s1",
+      "name": "Приём счёта-фактуры",
+      "role": "Бухгалтер",
+      "action_type": "document_analysis",
+      "processing_min": 7,
+      "waiting_min": 120,
+      "error_rate": 0.06,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "s2"
+      ],
+      "description": "Сканы и PDF разных форматов"
+    },
+    {
+      "step_id": "s2",
+      "name": "Ввод реквизитов в учётную систему",
+      "role": "Бухгалтер",
+      "action_type": "data_entry",
+      "processing_min": 9,
+      "waiting_min": 30,
+      "error_rate": 0.04,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "s3"
+      ],
+      "description": "Ввод под контролем бухгалтера"
+    },
+    {
+      "step_id": "s3",
+      "name": "Сверка с договором и заказом",
+      "role": "Бухгалтер",
+      "action_type": "rule_check",
+      "processing_min": 6,
+      "waiting_min": 60,
+      "error_rate": 0.03,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s4"
+      ],
+      "description": "Трёхсторонняя сверка"
+    },
+    {
+      "step_id": "s4",
+      "name": "Утверждение к оплате",
+      "role": "Финансовый контролёр",
+      "action_type": "approval",
+      "processing_min": 3,
+      "waiting_min": 480,
+      "error_rate": 0.01,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "s5"
+      ]
+    },
+    {
+      "step_id": "s5",
+      "name": "Отчёт о принятых документах",
+      "role": "Бухгалтер",
+      "action_type": "reporting",
+      "processing_min": 5,
+      "waiting_min": 0,
+      "error_rate": 0.02,
+      "automation_policy": "allow",
+      "next_steps": [],
+      "description": "Стандартная таблица"
+    }
+  ]
+}

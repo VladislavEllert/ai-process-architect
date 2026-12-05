@@ -1,0 +1,63 @@
+{
+  "process_id": "G07",
+  "name": "Автоматическое пополнение счёта по расписанию",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Процесс уже автоматизирован; улучшать нечего.",
+  "monthly_volume": 50000,
+  "hourly_cost_rub": 1000,
+  "steps": [
+    {
+      "step_id": "s1",
+      "name": "Запуск по расписанию",
+      "role": "Сервис",
+      "action_type": "other",
+      "processing_min": 0.05,
+      "waiting_min": 0,
+      "error_rate": 0.0001,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s2"
+      ],
+      "description": "Планировщик"
+    },
+    {
+      "step_id": "s2",
+      "name": "Проверка остатка",
+      "role": "сервис",
+      "action_type": "rule_check",
+      "processing_min": 0.02,
+      "waiting_min": 0.01,
+      "error_rate": 0.0005,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s3"
+      ],
+      "description": "Правило по лимиту"
+    },
+    {
+      "step_id": "s3",
+      "name": "Перевод средств",
+      "role": " Сервис ",
+      "action_type": "data_entry",
+      "processing_min": 0.03,
+      "waiting_min": 0.05,
+      "error_rate": 0.0002,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s4"
+      ],
+      "description": "Вызов платёжного API"
+    },
+    {
+      "step_id": "s4",
+      "name": "Push-уведомление",
+      "role": "СЕРВИС",
+      "action_type": "notification",
+      "processing_min": 0.01,
+      "waiting_min": 0.01,
+      "error_rate": 0.0001,
+      "automation_policy": "allow",
+      "next_steps": [],
+      "description": "Шаблонное уведомление"
+    }
+  ]
+}

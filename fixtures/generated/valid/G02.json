@@ -1,0 +1,91 @@
+{
+  "process_id": "G02",
+  "name": "Разбор письменного обращения клиента",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Много текста и ответ клиенту.",
+  "monthly_volume": 4000,
+  "hourly_cost_rub": 950,
+  "steps": [
+    {
+      "step_id": "s1",
+      "name": "Регистрация обращения",
+      "role": "Оператор",
+      "action_type": "data_entry",
+      "processing_min": 5,
+      "waiting_min": 30,
+      "error_rate": 0.03,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s2"
+      ],
+      "description": "Обращение приходит из формы на сайте"
+    },
+    {
+      "step_id": "s2",
+      "name": "Классификация темы",
+      "role": "Оператор",
+      "action_type": "document_analysis",
+      "processing_min": 6,
+      "waiting_min": 60,
+      "error_rate": 0.12,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "s3"
+      ],
+      "description": "Свободный текст; тему подтверждает оператор"
+    },
+    {
+      "step_id": "s3",
+      "name": "Поиск операции клиента",
+      "role": "Специалист",
+      "action_type": "data_lookup",
+      "processing_min": 10,
+      "waiting_min": 20,
+      "error_rate": 0.05,
+      "automation_policy": "allow",
+      "next_steps": [
+        "s4"
+      ],
+      "description": "Поиск в истории операций по номеру договора"
+    },
+    {
+      "step_id": "s4",
+      "name": "Решение по претензии",
+      "role": "Старший специалист",
+      "action_type": "expert_judgment",
+      "processing_min": 18,
+      "waiting_min": 600,
+      "error_rate": 0.04,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "s5"
+      ],
+      "description": "Решение о компенсации"
+    },
+    {
+      "step_id": "s5",
+      "name": "Подготовка ответа",
+      "role": "Специалист",
+      "action_type": "reporting",
+      "processing_min": 14,
+      "waiting_min": 30,
+      "error_rate": 0.09,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "s6"
+      ],
+      "description": "Письменный ответ с объяснением"
+    },
+    {
+      "step_id": "s6",
+      "name": "Отправка ответа",
+      "role": "Оператор",
+      "action_type": "notification",
+      "processing_min": 3,
+      "waiting_min": 10,
+      "error_rate": 0.01,
+      "automation_policy": "allow",
+      "next_steps": [],
+      "description": "Ответ по шаблону в личный кабинет"
+    }
+  ]
+}

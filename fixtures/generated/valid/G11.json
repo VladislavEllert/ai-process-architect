@@ -1,0 +1,31 @@
+{
+  "process_id": "G11",
+  "name": "Ожидание входящих подтверждений",
+  "description": "Синтетический учебный пример; не отражает фактические регламенты банка. Краевой случай: активного времени нет, только ожидание.",
+  "monthly_volume": 500,
+  "hourly_cost_rub": 1200,
+  "steps": [
+    {
+      "step_id": "wait-a",
+      "name": "Ожидание ответа контрагента",
+      "role": "Контрагент",
+      "action_type": "other",
+      "processing_min": 0,
+      "waiting_min": 720,
+      "automation_policy": "allow",
+      "next_steps": [
+        "wait-b"
+      ]
+    },
+    {
+      "step_id": "wait-b",
+      "name": "Ожидание поступления средств",
+      "role": "Сервис",
+      "action_type": "other",
+      "processing_min": 0,
+      "waiting_min": 1440,
+      "automation_policy": "allow",
+      "next_steps": []
+    }
+  ]
+}
