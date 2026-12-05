@@ -64,6 +64,7 @@ export function EmptyState({
           }}
           data-testid="import-dropzone"
         >
+          <span className="dropzone-icon" aria-hidden="true"><Icon name="upload" size={24} /></span>
           <div className="dropzone-copy">Перетащите JSON-файл сюда или</div>
           <button type="button" className="btn btn-primary" onClick={onPickFile} data-testid="pick-process-file">
             Выбрать файл
@@ -93,6 +94,7 @@ export function EmptyState({
               >
                 <span className="sample-name">{sample.name}</span>
                 <span className="sample-meta">{sample.steps} {plural(sample.steps, 'этап', 'этапа', 'этапов')} · {sample.volume} заявок/мес</span>
+                <span className="sample-go" aria-hidden="true"><Icon name="arrow-right" size={16} /></span>
               </button>
             ))}
           </div>

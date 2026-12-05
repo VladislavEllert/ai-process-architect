@@ -203,7 +203,7 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 0;
   padding: 20px 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
 }
-.metric-grid > .metric { padding: 0 24px; }
+.metric-grid > .metric { padding: 0 24px; align-items: center; text-align: center; }
 .metric-grid > .metric + .metric { border-left: 1px solid var(--border); }
 #tobe-compare { scroll-margin-top: calc(var(--header-h) + 16px); border-radius: var(--radius-sm); }
 .workbench-views[hidden] { display: none; }
@@ -214,7 +214,7 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 .delta { display: inline-flex; gap: 8px; font-weight: 500; }
 .delta.is-better { color: var(--positive); }
 .delta.is-worse { color: var(--negative); }
-.metric-note { grid-column: 1 / -1; padding: 12px 24px 0; border-top: 1px solid var(--border); color: var(--text-2); font-size: var(--fs-sm); }
+.metric-note { grid-column: 1 / -1; padding: 12px 24px 0; text-align: center; border-top: 1px solid var(--border); color: var(--text-2); font-size: var(--fs-sm); }
 
 /* ─── Workspace: canvas + inspector ───────────────────────────────────────── */
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); gap: var(--gap); align-items: stretch; }
@@ -223,7 +223,7 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 .workspace-main > .canvas-panel { flex: 1 1 auto; }
 .inspector { align-self: stretch; }
 
-.canvas-panel { overflow: hidden; background: var(--graph-bg); }
+.canvas-panel { overflow: hidden; background: var(--graph-bg); display: flex; flex-direction: column; justify-content: center; }
 .graph-canvas { position: relative; }
 .react-flow__node-step { background: transparent; border: 0; padding: 0; }
 .react-flow__node { cursor: default; }
@@ -435,7 +435,8 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
 /* ─── Empty state ─────────────────────────────────────────────────────────── */
 .empty-state { min-height: calc(100dvh - 64px - 32px - 64px); display: flex; align-items: center; }
 /* Full container width: edges line up with the logo and the theme button. */
-.empty-card { width: 100%; display: flex; flex-direction: column; gap: 32px; }
+.empty-card { width: 100%; max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px; }
+.empty-heading { text-align: center; }
 .empty-heading h1 { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -0.025em; line-height: 1.2; }
 .empty-heading h1:focus-visible { outline-offset: 6px; }
 .empty-heading p { margin-top: 8px; color: var(--text-2); }
@@ -445,22 +446,25 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
 }
 .empty-continue span { min-width: 0; }
 .dropzone {
-  display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 48px 24px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 56px 24px; text-align: center;
   border: 1.5px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2);
   transition: border-color 0.12s, background-color 0.12s;
 }
 .dropzone.is-drag { border-color: var(--accent); background: var(--accent-soft); }
 .dropzone-copy { color: var(--text-2); }
+.dropzone-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); }
 .empty-error { display: flex; flex-direction: column; gap: 8px; }
 .empty-error-heading { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--negative); }
 .empty-samples { display: flex; flex-direction: column; gap: 16px; }
 .sample-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .sample-card {
-  display: flex; flex-direction: column; gap: 4px; padding: 16px 24px; text-align: left;
+  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 20px 48px 20px 24px; text-align: left;
   border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
   transition: border-color 0.12s;
 }
 .sample-card:hover { border-color: var(--accent); }
+.sample-go { position: absolute; top: 20px; right: 20px; color: var(--text-2); transition: color 0.12s, transform 0.12s; }
+.sample-card:hover .sample-go { color: var(--accent-text); transform: translateX(2px); }
 .sample-name { font-weight: 500; line-height: 1.35; }
 .sample-meta { color: var(--text-2); font-size: var(--fs-sm); }
 
@@ -486,10 +490,15 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
     position: sticky; top: calc(var(--header-h) + 16px);
     align-self: start;
     display: flex; flex-direction: column;
-    height: calc(100dvh - var(--header-h) - 32px);
+    max-height: calc(100dvh - var(--header-h) - 32px);
     overflow: hidden;
   }
   .inspector-scroll .inspector-head { flex: 0 0 auto; }
+  /* Next to the graph the row height comes from the canvas alone: the inspector
+     takes exactly that height and scrolls inside, so picking a step never resizes
+     the page and no frame is taller than its content needs. */
+  .workspace > .inspector-scroll { contain: size; align-self: stretch; }
+  .workspace .canvas-panel { min-height: 560px; }
   .inspector-scroll .inspector-body {
     flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin;
     overscroll-behavior-y: contain;
@@ -547,3 +556,4 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
 }
 .goal-waiting { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .editor-status { font-size: var(--fs-sm); }
+.metric-grid .metric-foot { align-items: center; }
