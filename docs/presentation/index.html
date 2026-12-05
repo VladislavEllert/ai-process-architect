@@ -60,6 +60,7 @@ p { font-size: 32px; line-height: 1.3; }
 .s-blue .shot p { color: #fff; }
 .s-dark .shot { background: #2B3038; border-color: #5B6270; }
 .s-dark .shot p { color: var(--on-blue); }
+.s-blue .dot { background: #fff; color: var(--blue); }
 
 .qr { display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 48px; border-radius: 40px; background: #fff; }
 .qr .shot { width: 440px; height: 440px; border-radius: 16px; background: #fff; }
@@ -237,20 +238,20 @@ p { font-size: 32px; line-height: 1.3; }
 <section class="slide">
   <h2 class="in">Алгоритм анализа</h2>
   <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:40px; margin-top:96px;">
-    <div class="card in" style="--i:1; background:var(--gray); height:520px; display:flex; flex-direction:column; gap:28px;">
+    <div class="card in" style="--i:1; background:var(--gray); display:flex; flex-direction:column; gap:24px; padding-bottom:56px;">
       <p style="font-size:28px; font-weight:700; color:var(--muted);">Расчёт KPI</p>
-      <h3 style="font-size:56px; letter-spacing:-2px;">Формулы кейса</h3>
-      <p style="margin-top:auto; font-size:30px;">Время, трудозатраты и стоимость – строго по формулам организаторов</p>
+      <h3 style="font-size:56px; letter-spacing:-2px; min-height:190px;">Формулы кейса</h3>
+      <p style="font-size:30px;">Время, трудозатраты и стоимость – строго по формулам организаторов</p>
     </div>
-    <div class="card in" style="--i:2; background:var(--gray); height:520px; display:flex; flex-direction:column; gap:28px;">
+    <div class="card in" style="--i:2; background:var(--gray); display:flex; flex-direction:column; gap:24px; padding-bottom:56px;">
       <p style="font-size:28px; font-weight:700; color:var(--muted);">Рекомендации</p>
-      <h3 style="font-size:56px; letter-spacing:-2px;">Дерево решений на правилах</h3>
-      <p style="margin-top:auto; font-size:30px;">Политика и роль – тип операции – порог экономии</p>
+      <h3 style="font-size:56px; letter-spacing:-2px; min-height:190px;">Дерево решений на правилах</h3>
+      <p style="font-size:30px;">Политика и роль – тип операции – порог экономии</p>
     </div>
-    <div class="card in" style="--i:3; background:var(--blue); color:#fff; height:520px; display:flex; flex-direction:column; gap:28px;">
+    <div class="card in" style="--i:3; background:var(--blue); color:#fff; display:flex; flex-direction:column; gap:24px; padding-bottom:56px;">
       <p style="font-size:28px; font-weight:700; color:var(--on-blue);">Цель – план</p>
-      <h3 style="font-size:56px; letter-spacing:-2px;">Жадный алгоритм</h3>
-      <p style="margin-top:auto; font-size:30px;">Изменения по убыванию эффекта – минимальный набор. Сверено с полным перебором</p>
+      <h3 style="font-size:56px; letter-spacing:-2px; min-height:190px;">Жадный алгоритм</h3>
+      <p style="font-size:30px;">Изменения по убыванию эффекта – минимальный набор. Сверено с полным перебором</p>
     </div>
   </div>
   <p class="pn"></p>
@@ -294,7 +295,7 @@ p { font-size: 32px; line-height: 1.3; }
 </section>
 
 <!-- 9. Цель – план -->
-<section class="slide s-dark">
+<section class="slide s-blue">
   <div style="display:flex; flex-direction:column; gap:28px;">
     <h2 class="in" style="font-size:88px; white-space:nowrap;">Цель – план</h2>
     <div class="in" style="--i:1; display:flex; gap:16px; align-items:center; flex-wrap:wrap;"><div class="row" style="gap:16px; margin-right:40px;"><div class="dot" style="width:56px; height:56px; font-size:26px;">1</div><h3 style="font-size:36px;">Достижимо</h3></div><div class="row" style="gap:16px; margin-right:40px;"><div class="dot" style="width:56px; height:56px; font-size:26px;">2</div><h3 style="font-size:36px;">С мерами по ожиданию</h3></div><div class="row" style="gap:16px; margin-right:40px;"><div class="dot" style="width:56px; height:56px; font-size:26px;">3</div><h3 style="font-size:36px;">Недостижимо</h3></div></div>
