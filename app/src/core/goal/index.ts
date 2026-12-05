@@ -189,7 +189,10 @@ export const planForGoal: PlanForGoal = (process, analysis, goal, level, context
   const deficit = need - available;
   // Сравниваем с базовыми рекомендациями: именно их и меры применяют кнопки во вкладке «Анализ».
   const baseAvailable = sum(candidates(process, analysis.decisions, 'base'));
-  const withWaits = cycleGoal && waitingMeasures.length > 0 ? need <= baseAvailable + waitingGain + EPS : null;
+  // Флаг нужен, только если базовых рекомендаций без мер не хватает.
+  const withWaits = cycleGoal && waitingMeasures.length > 0 && need > baseAvailable + EPS
+    ? need <= baseAvailable + waitingGain + EPS
+    : null;
   const later = ASSUMPTION_LEVELS.slice(ASSUMPTION_LEVELS.indexOf(level) + 1);
   const bolder = later.find((l) => sum(candidates(process, analysis.decisions, l)) + EPS >= need);
   const outcome = bolder

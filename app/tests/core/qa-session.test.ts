@@ -94,13 +94,29 @@ describe('простейшее достаточное решение', () => {
 });
 
 describe('Цель → план с мерами по ожиданию', () => {
-  it('P001: цикл 200 мин недостижим автоматизацией; меры считаются на выбранном уровне', () => {
+  it('P001: меры по ожиданию считаются на базовом уровне; цикл 200 мин не достижим и с ними', () => {
     const p = snapshot(raw.P001);
     const a = analyze(p);
     const plan = planForGoal(p, a, { kind: 'cycle_target_min', value: 200 }, 'base', resolveContext(p));
     expect(plan.outcome).not.toBe('achievable');
     expect(plan.waiting_measures).toEqual([{ step_id: 's5', measure: expect.any(String), reduction_min: expect.closeTo(48, 6) }]);
-    expect(typeof plan.achievable_with_waiting_measures).toBe('boolean');
+    // Нужно 113 мин, базовые рекомендации дают 22,2, мера — 48: не хватает.
+    expect(plan.achievable_with_waiting_measures).toBe(false);
+  });
+
+  it('P001: −20 % цикла недостижимо рекомендациями, но достижимо с мерой по ожиданию', () => {
+    const p = snapshot(raw.P001);
+    const plan = planForGoal(p, analyze(p), { kind: 'cycle_reduction_pct', value: 20 }, 'base', resolveContext(p));
+    expect(plan.outcome).not.toBe('achievable');
+    expect(plan.achievable_with_waiting_measures).toBe(true);
+  });
+
+  it('если базовых рекомендаций хватает, меры по ожиданию не предлагаются', () => {
+    // P001, 295 мин на осторожном уровне: исход «достижимо на базовом», мера не нужна.
+    const p = snapshot(raw.P001);
+    const plan = planForGoal(p, analyze(p), { kind: 'cycle_target_min', value: 295 }, 'cautious', resolveContext(p));
+    expect(plan.outcome).toBe('achievable_at_bolder_level');
+    expect(plan.achievable_with_waiting_measures).toBeNull();
   });
 
   it('цель по трудозатратам: ожидание не помогает, флаг не выставляется', () => {
@@ -163,5 +179,50 @@ describe('кратность', () => {
     expect(speedupText(0.4)).toBe('в 2,5 раза быстрее');
     expect(speedupText(1)).toBe('');
     expect(speedupText(0.97)).toBe('');
+  });
+});
+
+describe('после ревью алгоритма 06.12', () => {
+  const steps = (n: number, min: number): Process['steps'] => Array.from({ length: n }, (_, i) => ({
+    step_id: `x${i}`, name: `Этап ${i}`, role: 'Оператор', action_type: 'data_entry' as const,
+    processing_min: min, waiting_min: 0, automation_policy: 'allow' as const, next_steps: i < n - 1 ? [`x${i + 1}`] : [],
+  }));
+
+  it('длинный процесс: 30 равных этапов по 3 мин при 1000 заявках — улучшать, а не «оставить как есть»', () => {
+    const a = analyze(snapshot({ process_id: 'L', name: 'Длинный', monthly_volume: 1000, hourly_cost_rub: 1000, steps: steps(30, 3) }));
+    expect(a.verdict).toBe('improve');
+    expect(a.decisions.every((d) => d.verdict === 'change')).toBe(true);
+  });
+
+  it('массовый процесс: малая доля этапа не отсекает сотни часов в месяц', () => {
+    const p: Process = {
+      process_id: 'M', name: 'Массовый', monthly_volume: 100_000, hourly_cost_rub: 1000,
+      steps: [
+        { step_id: 'a', name: 'A', role: 'Оператор', action_type: 'data_entry', processing_min: 1, waiting_min: 0, automation_policy: 'allow', next_steps: ['b'] },
+        { step_id: 'b', name: 'B', role: 'Эксперт', action_type: 'expert_judgment', processing_min: 300, waiting_min: 0, automation_policy: 'manual_only', next_steps: [] },
+      ],
+    };
+    // Экономия 0,6 мин — 0,2 % активного времени, но 1 000 ч/мес.
+    expect(analyze(snapshot(p)).decisions[0]).toMatchObject({ verdict: 'change', technology: 'rules_api' });
+  });
+
+  it('manual_only и «Сервис»: экономия от автоматизации не показывается и не отмечена как пройденный порог', () => {
+    for (const step of [
+      { action_type: 'document_analysis' as const, automation_policy: 'manual_only' as const },
+      { role: 'Сервис', action_type: 'data_entry' as const },
+    ]) {
+      const d = analyze(snapshot(one({ processing_min: 20, ...step }))).decisions[0];
+      for (const id of ['saving_min', 'saving_hours', 'saving_share']) {
+        const sig = d.signals.find((x) => x.id === id)!;
+        expect(sig.value).toBe(0);
+        expect(sig.triggered).toBe(false);
+      }
+    }
+  });
+
+  it('manual_only: в подсказках человеку нет ML, которую запрещает политика', () => {
+    const s4 = analyze(snapshot(raw.P001)).decisions.find((d) => d.step_id === 's4')!;
+    expect(s4.human_support!.length).toBeGreaterThan(0);
+    expect(s4.human_support!.join(' ')).not.toMatch(/ML/);
   });
 });

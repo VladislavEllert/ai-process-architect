@@ -138,7 +138,7 @@ export function AnalysisView({
           <ol>
             <li>Для типа действия выбирается кандидат технологии; для экспертного решения при объёме от {formatNumber(THRESHOLDS.mlMinMonthlyVolume)} заявок и доле ошибок от {formatPercent(THRESHOLDS.mlMinErrorRate * 100)} рассматривается классическое ML.</li>
             <li>Политика имеет приоритет: <code>manual_only</code> остаётся ручной, роль «Сервис» считается уже автоматизированной, ответственные решения человека не автоматизируются.</li>
-            <li>Рекомендация выдаётся, только если базовая экономия проходит оба порога существенности: часы в месяц и доля в активном времени. Минуты на заявку не порог — в массовом процессе и минута даёт сотни часов.</li>
+            <li>Рекомендация выдаётся, только если базовая экономия проходит оба порога существенности: часы в месяц и доля в активном времени (при экономии от {formatNumber(THRESHOLDS.shareWaivedFromHoursMonth)} ч/мес доля не нужна). Минуты на заявку не порог — в массовом процессе и минута даёт сотни часов.</li>
             <li>Кандидат для типа действия — самая простая технология, которая с ним справляется: правила и шаблоны там, где задача детерминирована; OCR, LLM и ML — только для неструктурированного текста и массовых решений. Сложность внедрения названа в обосновании.</li>
             <li>Эффект — множитель активного времени по уровню допущения. Автоматизация ожидание не меняет.</li>
             <li>Для долгого ожидания предлагается организационная мера по типу действия (сроки, очередь, комплектность). В рекомендации она не входит: человек добавляет её отдельной гипотезой.</li>
@@ -148,6 +148,7 @@ export function AnalysisView({
           <dl className="facts">
             <Threshold label="Экономия в месяц" value={formatHours(THRESHOLDS.minSavingHoursMonth)} />
             <Threshold label="Доля от активного" value={formatPercent(THRESHOLDS.minSavingShareOfActive * 100)} />
+            <Threshold label="Доля не нужна от" value={formatHours(THRESHOLDS.shareWaivedFromHoursMonth)} />
             <Threshold label="Долгое ожидание" value={formatMinutes(THRESHOLDS.waitingMinAbs)} />
             <Threshold label="Доля ожидания в цикле" value={formatPercent(THRESHOLDS.waitingShareOfCycle * 100)} />
             <Threshold label="Признак ошибок" value={formatPercent(THRESHOLDS.errorRateNotice * 100)} />

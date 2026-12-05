@@ -82,7 +82,7 @@ function signals(step: S, f: StepFacts): Signal[] {
   const out: Signal[] = [
     { id: 'saving_min', label: 'Экономия активного времени (базово), мин на заявку', value: f.savingMin, unit: 'min', triggered: false },
     { id: 'saving_hours', label: 'Экономия трудозатрат (базово), ч/мес', value: f.savingHours, unit: 'hours_month', threshold: THRESHOLDS.minSavingHoursMonth, triggered: f.savingHours >= THRESHOLDS.minSavingHoursMonth },
-    { id: 'saving_share', label: 'Доля экономии в активном времени процесса', value: f.savingShare, unit: 'share', threshold: THRESHOLDS.minSavingShareOfActive, triggered: f.savingShare >= THRESHOLDS.minSavingShareOfActive },
+    { id: 'saving_share', label: `Доля экономии в активном времени процесса (не нужна от ${formatNumber(THRESHOLDS.shareWaivedFromHoursMonth)} ч/мес)`, value: f.savingShare, unit: 'share', threshold: THRESHOLDS.minSavingShareOfActive, triggered: shareOk(f) },
     { id: 'active_share', label: 'Доля этапа в активном времени', value: f.activeShare, unit: 'share', triggered: false },
     { id: 'hours_month', label: 'Трудозатраты этапа, ч/мес', value: f.hoursMonth, unit: 'hours_month', triggered: false },
     { id: 'waiting_min', label: 'Ожидание, мин на заявку', value: step.waiting_min, unit: 'min', threshold: THRESHOLDS.waitingMinAbs, triggered: step.waiting_min >= THRESHOLDS.waitingMinAbs },
@@ -94,17 +94,19 @@ function signals(step: S, f: StepFacts): Signal[] {
   return out;
 }
 
+/** Доля в активном времени — порог, пока экономия в часах невелика. */
+const shareOk = (f: StepFacts) =>
+  f.savingShare >= THRESHOLDS.minSavingShareOfActive || f.savingHours >= THRESHOLDS.shareWaivedFromHoursMonth;
+
 /** Непройденные пороги существенности со значениями. */
 function failedThresholds(f: StepFacts): string[] {
   const out: string[] = [];
   if (f.savingHours < THRESHOLDS.minSavingHoursMonth) out.push(`экономия ${hrs(f.savingHours)} меньше ${hrs(THRESHOLDS.minSavingHoursMonth)}`);
-  if (f.savingShare < THRESHOLDS.minSavingShareOfActive) out.push(`доля экономии ${pct2(f.savingShare)} активного времени меньше ${pct2(THRESHOLDS.minSavingShareOfActive)}`);
+  if (!shareOk(f)) out.push(`доля экономии ${pct2(f.savingShare)} активного времени меньше ${pct2(THRESHOLDS.minSavingShareOfActive)}`);
   return out;
 }
 
-const isSignificant = (f: StepFacts) =>
-  f.savingHours >= THRESHOLDS.minSavingHoursMonth &&
-  f.savingShare >= THRESHOLDS.minSavingShareOfActive;
+const isSignificant = (f: StepFacts) => f.savingHours >= THRESHOLDS.minSavingHoursMonth && shareOk(f);
 
 const isWaitingBottleneck = (step: S, f: StepFacts) =>
   step.waiting_min >= THRESHOLDS.waitingMinAbs && f.waitingShare >= THRESHOLDS.waitingShareOfCycle;
@@ -115,14 +117,15 @@ function waitingOption(step: S): WaitingOption {
 }
 
 function humanSupport(step: S): string[] {
-  const own = HUMAN_SUPPORT[step.action_type];
-  return own ?? HUMAN_SUPPORT.default;
+  const own = HUMAN_SUPPORT[step.action_type] ?? HUMAN_SUPPORT.default;
+  // ML для manual_only запрещена политикой: не намекаем на неё и в подсказках.
+  return step.automation_policy === 'manual_only' ? own.filter((t) => !t.includes('ML')) : own;
 }
 
 const COMPLEXITY_TEXT = {
   low: 'Самое простое достаточное решение: сложность внедрения низкая, результат воспроизводим и проверяется тестами.',
   medium: 'Сложность внедрения средняя; более простой интеграции здесь нет.',
-  high: 'Сложность внедрения высокая: более простые правила и шаблоны с этой задачей не справляются (см. отвергнутые альтернативы).',
+  high: 'Сложность внедрения высокая: более простые правила и шаблоны с этой задачей в общем случае не справляются (см. отвергнутые альтернативы).',
 } as const;
 
 function humanControl(step: S, tech: Technology): string | undefined {
@@ -205,7 +208,10 @@ function rejectedFor(step: S, chosen: Technology, f: StepFacts, volume: number, 
 
 function decide(step: S, totals: { active: number; cycle: number }, volume: number): { decision: StepDecision; findings: Finding[] } {
   const tech = chooseTechnology(step, volume);
-  const f = facts(step, tech, totals, volume);
+  // manual_only и «Сервис» не автоматизируются: признаки экономии считаем от ручной работы (0),
+  // иначе карточка показывала бы «порог пройден» для запрещённой или ненужной технологии.
+  const fixed = step.automation_policy === 'manual_only' || isServiceRole(step.role);
+  const f = facts(step, fixed ? 'manual' : tech, totals, volume);
   const sig = signals(step, f);
   const findings: Finding[] = [];
   const policyText = `Политика этапа: ${POLICY_RU[step.automation_policy]}.`;
