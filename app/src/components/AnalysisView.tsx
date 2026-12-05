@@ -52,29 +52,29 @@ export function AnalysisView({
     <div className="view" id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis">
       <h1 className="sr-only">Анализ</h1>
       <div className="analysis-grid">
-        <section className="page-head" data-testid="analysis-verdict" title={analysis.reasons.join('\n')}>
-          <div>
-            <h2>{improve ? 'Есть что улучшить' : 'Менять процесс не нужно'}</h2>
-            <p>{summary}</p>
-          </div>
-          <div className="page-actions">
-            {improve ? (
-              <>
-                <button type="button" className="btn btn-secondary" onClick={onKeepAsIs} data-testid="analysis-keep">
+        <div className="analysis-col">
+          <section className="page-head verdict-card panel" data-testid="analysis-verdict" title={analysis.reasons.join('\n')}>
+            <div>
+              <h2>{improve ? 'Есть что улучшить' : 'Менять процесс не нужно'}</h2>
+              <p>{summary}</p>
+            </div>
+            <div className="page-actions">
+              {improve ? (
+                <>
+                  <button type="button" className="btn btn-secondary" onClick={onKeepAsIs} data-testid="analysis-keep">
+                    Оставить как есть
+                  </button>
+                  <button type="button" className="btn btn-primary" onClick={onApplyRecommendations} data-testid="analysis-apply" title="Применить рекомендации на базовом уровне допущений">
+                    Применить рекомендации
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn btn-primary" onClick={onKeepAsIs} data-testid="analysis-keep">
                   Оставить как есть
                 </button>
-                <button type="button" className="btn btn-primary" onClick={onApplyRecommendations} data-testid="analysis-apply" title="Применить рекомендации на базовом уровне допущений">
-                  Применить рекомендации
-                </button>
-              </>
-            ) : (
-              <button type="button" className="btn btn-primary" onClick={onKeepAsIs} data-testid="analysis-keep">
-                Оставить как есть
-              </button>
-            )}
-          </div>
-        </section>
-        <div className="analysis-col">
+              )}
+            </div>
+          </section>
         <section className="analysis-main panel" aria-label="Решения по этапам" data-testid="analysis-decisions">
           <ul className="decision-list">
             {process.steps.map((s, index) => {
@@ -104,30 +104,6 @@ export function AnalysisView({
           </ul>
         </section>
 
-          <details className="methodology disclosure" data-testid="methodology">
-            <summary>Как работает анализ: правила и пороги</summary>
-            <div className="methodology-body">
-              <ol>
-                <li>Для типа действия выбирается кандидат технологии; для экспертного решения при объёме от {formatNumber(THRESHOLDS.mlMinMonthlyVolume)} заявок и доле ошибок от {formatPercent(THRESHOLDS.mlMinErrorRate * 100)} рассматривается классическое ML.</li>
-                <li>Политика имеет приоритет: <code>manual_only</code> остаётся ручной, роль «Сервис» считается уже автоматизированной, ответственные решения человека не автоматизируются.</li>
-                <li>Рекомендация выдаётся, только если базовая экономия проходит оба порога существенности: часы в месяц и доля в активном времени. Минуты на заявку не порог — в массовом процессе и минута даёт сотни часов.</li>
-                <li>Кандидат для типа действия — самая простая технология, которая с ним справляется: правила и шаблоны там, где задача детерминирована; OCR, LLM и ML — только для неструктурированного текста и массовых решений. Сложность внедрения названа в обосновании.</li>
-                <li>Эффект — множитель активного времени по уровню допущения. Автоматизация ожидание не меняет.</li>
-                <li>Для долгого ожидания предлагается организационная мера по типу действия (сроки, очередь, комплектность). В рекомендации она не входит: человек добавляет её отдельной гипотезой.</li>
-                <li>На этапах, которые остаются за человеком, система подсказывает, что ему подготовить; время этапа при этом не сокращается.</li>
-                <li>Пороги и множители — раскрытые гипотезы команды, не измеренный эффект. Рекомендованный сценарий проверяется и применяется только по кнопке.</li>
-              </ol>
-              <dl className="facts">
-                <Threshold label="Экономия в месяц" value={formatHours(THRESHOLDS.minSavingHoursMonth)} />
-                <Threshold label="Доля от активного" value={formatPercent(THRESHOLDS.minSavingShareOfActive * 100)} />
-                <Threshold label="Долгое ожидание" value={formatMinutes(THRESHOLDS.waitingMinAbs)} />
-                <Threshold label="Доля ожидания в цикле" value={formatPercent(THRESHOLDS.waitingShareOfCycle * 100)} />
-                <Threshold label="Признак ошибок" value={formatPercent(THRESHOLDS.errorRateNotice * 100)} />
-                <Threshold label="ML: объём, заявок/мес" value={formatNumber(THRESHOLDS.mlMinMonthlyVolume)} />
-                <Threshold label="ML: доля ошибок" value={formatPercent(THRESHOLDS.mlMinErrorRate * 100)} />
-              </dl>
-            </div>
-          </details>
         </div>
 
         <InspectorShell
@@ -155,6 +131,31 @@ export function AnalysisView({
           )}
         </InspectorShell>
       </div>
+
+      <details className="methodology disclosure" data-testid="methodology">
+        <summary>Как работает анализ: правила и пороги</summary>
+        <div className="methodology-body">
+          <ol>
+            <li>Для типа действия выбирается кандидат технологии; для экспертного решения при объёме от {formatNumber(THRESHOLDS.mlMinMonthlyVolume)} заявок и доле ошибок от {formatPercent(THRESHOLDS.mlMinErrorRate * 100)} рассматривается классическое ML.</li>
+            <li>Политика имеет приоритет: <code>manual_only</code> остаётся ручной, роль «Сервис» считается уже автоматизированной, ответственные решения человека не автоматизируются.</li>
+            <li>Рекомендация выдаётся, только если базовая экономия проходит оба порога существенности: часы в месяц и доля в активном времени. Минуты на заявку не порог — в массовом процессе и минута даёт сотни часов.</li>
+            <li>Кандидат для типа действия — самая простая технология, которая с ним справляется: правила и шаблоны там, где задача детерминирована; OCR, LLM и ML — только для неструктурированного текста и массовых решений. Сложность внедрения названа в обосновании.</li>
+            <li>Эффект — множитель активного времени по уровню допущения. Автоматизация ожидание не меняет.</li>
+            <li>Для долгого ожидания предлагается организационная мера по типу действия (сроки, очередь, комплектность). В рекомендации она не входит: человек добавляет её отдельной гипотезой.</li>
+            <li>На этапах, которые остаются за человеком, система подсказывает, что ему подготовить; время этапа при этом не сокращается.</li>
+            <li>Пороги и множители — раскрытые гипотезы команды, не измеренный эффект. Рекомендованный сценарий проверяется и применяется только по кнопке.</li>
+          </ol>
+          <dl className="facts">
+            <Threshold label="Экономия в месяц" value={formatHours(THRESHOLDS.minSavingHoursMonth)} />
+            <Threshold label="Доля от активного" value={formatPercent(THRESHOLDS.minSavingShareOfActive * 100)} />
+            <Threshold label="Долгое ожидание" value={formatMinutes(THRESHOLDS.waitingMinAbs)} />
+            <Threshold label="Доля ожидания в цикле" value={formatPercent(THRESHOLDS.waitingShareOfCycle * 100)} />
+            <Threshold label="Признак ошибок" value={formatPercent(THRESHOLDS.errorRateNotice * 100)} />
+            <Threshold label="ML: объём, заявок/мес" value={formatNumber(THRESHOLDS.mlMinMonthlyVolume)} />
+            <Threshold label="ML: доля ошибок" value={formatPercent(THRESHOLDS.mlMinErrorRate * 100)} />
+          </dl>
+        </div>
+      </details>
 
     </div>
   );
