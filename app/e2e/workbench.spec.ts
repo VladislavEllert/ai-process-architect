@@ -805,6 +805,27 @@ test('правая панель To-Be показывает редактор це
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[data-testid="inspector"]')))).toBe(false);
 });
 
+test('переключение этапов не двигает схему: панель заранее под самый длинный этап', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await load(page);
+  for (const name of ['as-is', 'to-be'] as const) {
+    await tab(page, name);
+    // The panel is sized once, right after the tab opens.
+    await expect(page.getByTestId('inspector')).toHaveAttribute('style', /min-height/);
+    const tops = new Set<number>();
+    const heights = new Set<number>();
+    for (const id of ['request', 'condition', 'release', 'notice']) {
+      await step(page, id).click();
+      // Page coordinates: a click may scroll the node into view.
+      tops.add(await page.locator('.react-flow__node').first().evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY)));
+      heights.add(Math.round((await page.getByTestId('inspector').boundingBox())!.height));
+    }
+    expect(tops.size, `${name}: схема сдвигалась`).toBe(1);
+    expect(heights.size, `${name}: панель меняла высоту`).toBe(1);
+  }
+});
+
 test('длинная роль не раздувает шапку панели', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 720 });
   const source = JSON.parse(await readFile(fixture, 'utf8')) as {

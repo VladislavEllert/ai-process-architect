@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode, type Ref } from 'react';
 import type { Analysis, StepDecision, ToBeStep } from '../core/model';
 import type { ReadonlyStep } from '../lib/types';
 import { TECH_LABEL } from '../core';
@@ -7,6 +7,7 @@ import type { AutomationPolicy } from '../core/model';
 import { ACTION_LABEL } from '../lib/labels';
 import { sharePercent } from '../lib/format';
 import { Icon } from './Icon';
+import { useTallestVariant } from '../lib/useTallestVariant';
 
 const POLICY_VALUE: Record<AutomationPolicy, string> = {
   allow: 'Разрешена',
@@ -57,6 +58,8 @@ export function InspectorShell({
   onSelect,
   testId,
   scroll = false,
+  panelRef,
+  minHeight,
   children,
 }: {
   label: string;
@@ -66,12 +69,21 @@ export function InspectorShell({
   testId: string;
   /** Wide screens: keep the head in place and scroll the body inside the viewport. */
   scroll?: boolean;
+  panelRef?: Ref<HTMLElement>;
+  /** Height of the tallest step: switching steps never resizes the panel or moves the graph. */
+  minHeight?: number;
   children: ReactNode;
 }) {
   const index = steps.findIndex((s) => s.step_id === selectedStepId);
   const current = index === -1 ? null : steps[index];
   return (
-    <aside className={scroll ? 'inspector inspector-scroll panel' : 'inspector panel'} aria-label={label} data-testid={testId}>
+    <aside
+      ref={panelRef}
+      className={scroll ? 'inspector inspector-scroll panel' : 'inspector panel'}
+      style={minHeight ? { minHeight } : undefined}
+      aria-label={label}
+      data-testid={testId}
+    >
       {index !== -1 && current && (
         <div className="inspector-head">
           <div className="inspector-head-main">
@@ -150,23 +162,41 @@ export function decisionFor(analysis: Analysis, stepId: string): StepDecision | 
   return analysis.decisions.find((d) => d.step_id === stepId);
 }
 
-export function AsIsInspector({
-  steps,
-  selectedStepId,
-  analysis,
-  onSelect,
-  onOpenAnalysis,
-}: {
+interface AsIsPanelProps {
   steps: readonly ReadonlyStep[];
   selectedStepId: string | null;
   analysis: Analysis;
   onSelect: (stepId: string) => void;
   onOpenAnalysis: () => void;
-}) {
+}
+
+const noop = () => {};
+
+export function AsIsInspector(props: AsIsPanelProps) {
+  const panelRef = useRef<HTMLElement | null>(null);
+  const keys = useMemo(() => props.steps.map((s) => s.step_id), [props.steps]);
+  const minHeight = useTallestVariant(
+    panelRef,
+    keys,
+    (stepId) => <AsIsPanel key={stepId} {...props} selectedStepId={stepId} onSelect={noop} onOpenAnalysis={noop} />,
+    [props.analysis],
+  );
+  return <AsIsPanel {...props} panelRef={panelRef} minHeight={minHeight} />;
+}
+
+function AsIsPanel({
+  steps,
+  selectedStepId,
+  analysis,
+  onSelect,
+  onOpenAnalysis,
+  panelRef,
+  minHeight,
+}: AsIsPanelProps & { panelRef?: Ref<HTMLElement>; minHeight?: number }) {
   const step = steps.find((s) => s.step_id === selectedStepId) ?? null;
   const totalCycle = steps.reduce((a, s) => a + s.processing_min + s.waiting_min, 0);
   return (
-    <InspectorShell label="Инспектор этапа" steps={steps} selectedStepId={selectedStepId} onSelect={onSelect} testId="inspector">
+    <InspectorShell label="Инспектор этапа" steps={steps} selectedStepId={selectedStepId} onSelect={onSelect} testId="inspector" panelRef={panelRef} minHeight={minHeight}>
       {step ? (
         <div className="inspector-body">
           <StepDescription step={step} />
