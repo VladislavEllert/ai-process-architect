@@ -12,3 +12,6 @@ coverage/
 # Local browser test artifacts
 app/test-results/
 app/playwright-report/
+
+# Local Q&A transcript, not part of the public repository
+alfa-qa-transcript.txt

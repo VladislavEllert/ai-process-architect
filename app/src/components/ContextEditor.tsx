@@ -13,11 +13,20 @@ interface ContextEditorProps {
   resetToken: number;
   onCommit: (next: Scenario, issues: Issue[], silent?: boolean) => void;
   onIssues: (issues: Issue[]) => void;
+  onDraftChange?: (dirty: boolean) => void;
   onReset: () => void;
 }
 
 /** Volume and rate apply to both As-Is and To-Be; minutes per case never change. */
-export function ContextEditor({ process, scenario, resetToken, onCommit, onIssues, onReset }: ContextEditorProps) {
+export function ContextEditor({
+  process,
+  scenario,
+  resetToken,
+  onCommit,
+  onIssues,
+  onDraftChange,
+  onReset,
+}: ContextEditorProps) {
   const [volume, setVolume] = useState(() => contextDraft(process, scenario).volume);
   const [rate, setRate] = useState(() => contextDraft(process, scenario).rate);
   const [issues, setIssues] = useState<Issue[]>([]);
@@ -28,13 +37,20 @@ export function ContextEditor({ process, scenario, resetToken, onCommit, onIssue
     setRate(draft.rate);
     setIssues([]);
     onIssues([]);
+    onDraftChange?.(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [process.process_id, resetToken]);
+
+  // Only this editor clears its own indicator; a step draft must survive.
+  useEffect(() => () => onDraftChange?.(false), [onDraftChange]);
 
   const evaluate = (nextVolume: string, nextRate: string, silent: boolean) => {
     const built = buildContextCandidate(process, scenario, nextVolume, nextRate);
     setIssues(built.issues);
     onIssues(built.issues);
+    const committed = Boolean(built.scenario && !hasError(built.issues));
+    // An invalid local value is a real draft even when the saved scenario is empty.
+    onDraftChange?.(!committed);
     if (built.scenario && !hasError(built.issues)) onCommit(built.scenario, built.issues, silent);
     return built;
   };

@@ -19,6 +19,8 @@ interface ToBeViewProps {
   onSelect: (stepId: string) => void;
   onCommitScenario: (next: Scenario, issues: Issue[], silent?: boolean) => void;
   onIssues: (issues: Issue[]) => void;
+  onStepDraftChange: (dirty: boolean) => void;
+  onContextDraftChange: (dirty: boolean) => void;
   onResetScenario: () => void;
   onResetStep: () => void;
   onResetContext: () => void;
@@ -38,6 +40,8 @@ export function ToBeView({
   onSelect,
   onCommitScenario,
   onIssues,
+  onStepDraftChange,
+  onContextDraftChange,
   onResetScenario,
   onResetStep,
   onResetContext,
@@ -60,6 +64,7 @@ export function ToBeView({
           resetToken={resetToken}
           onCommit={onCommitScenario}
           onIssues={onIssues}
+          onDraftChange={onContextDraftChange}
           onReset={onResetContext}
         />
         <div className="toolbar-actions">
@@ -116,6 +121,7 @@ export function ToBeView({
           selectedStepId={selectedStepId}
           onSelect={onSelect}
           testId="inspector"
+          scroll
         >
           {step ? (
             <div className="inspector-body">
@@ -127,6 +133,7 @@ export function ToBeView({
                 resetToken={resetToken}
                 onCommit={onCommitScenario}
                 onIssues={onIssues}
+                onDraftChange={onStepDraftChange}
                 onResetStep={onResetStep}
               />
             </div>

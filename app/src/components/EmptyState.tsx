@@ -9,12 +9,23 @@ interface EmptyStateProps {
   samples: readonly Sample[];
   importIssues: readonly Issue[];
   sourceName?: string;
+  processName?: string;
   onPickFile: () => void;
   onFile: (file: File) => void;
   onLoadSample: (sample: Sample) => void;
+  onContinue?: () => void;
 }
 
-export function EmptyState({ samples, importIssues, sourceName, onPickFile, onFile, onLoadSample }: EmptyStateProps) {
+export function EmptyState({
+  samples,
+  importIssues,
+  sourceName,
+  processName,
+  onPickFile,
+  onFile,
+  onLoadSample,
+  onContinue,
+}: EmptyStateProps) {
   const [dragActive, setDragActive] = useState(false);
   const hasErrors = importIssues.some((i) => i.severity === 'error');
 
@@ -22,9 +33,21 @@ export function EmptyState({ samples, importIssues, sourceName, onPickFile, onFi
     <div className="empty-state" data-testid="empty-state">
       <section className="empty-card">
         <div className="empty-heading">
-          <h1>Загрузите процесс</h1>
+          <h1 id="empty-heading" tabIndex={-1} data-testid="empty-heading">Загрузите процесс</h1>
           <p>Файл проверяется в браузере и никуда не отправляется.</p>
         </div>
+
+        {onContinue && (
+          <div className="empty-continue" data-testid="continue-process-card">
+            <span>
+              {processName ? `Процесс «${processName}» открыт.` : 'Процесс открыт.'}{' '}
+              Черновик и выбранный этап сохранены.
+            </span>
+            <button type="button" className="btn btn-primary" onClick={onContinue} data-testid="continue-process">
+              Продолжить текущий процесс
+            </button>
+          </div>
+        )}
 
         <div
           className={`dropzone${dragActive ? ' is-drag' : ''}`}

@@ -78,6 +78,7 @@ export function CompareTable({ comparison }: CompareTableProps) {
     <section
       className="metric-grid"
       id="tobe-compare"
+      tabIndex={-1}
       aria-label="Сравнение As-Is и To-Be"
       title="Эффект To-Be — сценарная гипотеза, а не измеренный результат"
       data-testid="tobe-compare"
@@ -109,6 +110,9 @@ export function CompareTable({ comparison }: CompareTableProps) {
           </div>
         );
       })}
+      <p className="metric-note" data-testid="tobe-disclaimer">
+        Сценарная оценка. Экономия труда без учёта затрат на внедрение
+      </p>
     </section>
   );
 }

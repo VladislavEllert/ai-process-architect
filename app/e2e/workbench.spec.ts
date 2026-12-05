@@ -39,6 +39,7 @@ async function capture(page: Page, filename: string) {
 
 test('новый файл → As-Is → анализ → To-Be → пересчёт → сброс; два режима темы', async ({ page }) => {
   const errors: string[] = [];
+  page.on('dialog', (dialog) => dialog.accept());
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()); });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
@@ -73,6 +74,9 @@ test('новый файл → As-Is → анализ → To-Be → пересч�
   await assertMetric(page, 'cmp-active-to-be', '38 мин');
   await assertMetric(page, 'cmp-waiting-to-be', '95 мин');
   await compare(page, '133 мин', '342 000,00 ₽');
+  await expect(page.getByTestId('tobe-disclaimer')).toHaveText(
+    'Сценарная оценка. Экономия труда без учёта затрат на внедрение',
+  );
   await capture(page, 'to-be-dark');
   await page.getByTestId('theme-toggle').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -177,6 +181,7 @@ test('цель показывает четыре исхода, валидный 
 });
 
 test('публичный сценарий импортируется и экспортируется; новый процесс не наследует сценарий', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept());
   await page.goto('/');
   await load(page, publicFixture('processes/P001.json'));
   await tab(page, 'to-be');
@@ -227,11 +232,11 @@ test('запоздавшее чтение сценария не меняет н�
     Object.defineProperty(File.prototype, 'text', {
       value: function (this: File) {
         if (this.name !== 'lagged-scenario.json') return original.call(this);
-        return new Promise<string>((resolve, reject) => {
-          Object.assign(window, {
-            finishScenarioRead: () => { void original.call(this).then(resolve, reject); },
-          });
-        });
+        let release: () => void = () => {};
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        const done = gate.then(() => original.call(this));
+        Object.assign(window, { finishScenarioRead: () => { release(); return done; } });
+        return done;
       },
       configurable: true,
     });
@@ -245,14 +250,18 @@ test('запоздавшее чтение сценария не меняет н�
   });
   await expect.poll(() => page.evaluate(() => 'finishScenarioRead' in window)).toBe(true);
   await load(page);
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-apply').click();
+  await expect(page.getByTestId('toast')).toContainText('Рекомендации применены');
   await page.evaluate(async () => {
-    (window as unknown as { finishScenarioRead: () => void }).finishScenarioRead();
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    await (window as unknown as { finishScenarioRead: () => Promise<string> }).finishScenarioRead();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   });
-  await expect(page.getByTestId('tab-as-is')).toHaveAttribute('aria-selected', 'true');
-  await tab(page, 'to-be');
-  await expect(page.getByTestId('scenario-empty')).toBeVisible();
-  await compare(page, '160 мин', '585 000,00 ₽');
+  // The stale import finishes silently and does not overwrite the newer toast.
+  await expect(page.getByTestId('toast')).toContainText('Рекомендации применены');
+  await expect(page.getByTestId('toast')).not.toContainText('Импорт сценария отменён');
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+  await compare(page, '133 мин', '342 000,00 ₽');
 });
 test('связи 3→4→5→6 не теряются при переносе ряда на узком холсте', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -324,4 +333,642 @@ test('ошибка ввода показывается у поля: без ба�
   await page.getByTestId('context-volume').fill('300');
   await page.getByTestId('context-rate').fill('1100');
   await expect(page.getByTestId('context-issues')).toHaveCount(0);
+});
+
+test('битый файл процесса при активном процессе сохраняет работу', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-decision-release').click();
+  await page.getByTestId('analysis-apply').click();
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+  const editor = page.getByTestId('scenario-editor');
+  await editor.getByTestId('rationale-input').fill('Черновик правки этапа.');
+
+  // A real unsaved draft: the value is invalid, so it is shown in the editor
+  // but never committed to the scenario.
+  await editor.getByTestId('waiting-mode').selectOption('value');
+  await editor.getByTestId('waiting-value').fill('abc');
+  await expect(editor.locator('[data-error-path$="/waiting_min"]')).toBeVisible();
+  await compare(page, '133 мин', '342 000,00 ₽');
+
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{"name":\n'),
+  });
+
+  await expect(page.getByTestId('process-import-error')).toContainText(/JSON|строк/i);
+  await expect(page.getByTestId('process-title')).toContainText('Выдача экспоната');
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('inspector').getByRole('heading', { name: 'Согласование выдачи' })).toBeVisible();
+  await expect(editor.getByTestId('rationale-input')).toHaveValue('Черновик правки этапа.');
+  await expect(editor.getByTestId('waiting-mode')).toHaveValue('value');
+  await expect(editor.getByTestId('waiting-value')).toHaveValue('abc');
+  await expect(editor.locator('[data-error-path$="/waiting_min"]')).toBeVisible();
+  await compare(page, '133 мин', '342 000,00 ₽');
+});
+
+test('отказ File.text не сбрасывает активный процесс', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = File.prototype.text;
+    Object.defineProperty(File.prototype, 'text', {
+      value: function (this: File) {
+        if (this.name !== 'unreadable.json') return original.call(this);
+        return Promise.reject(new Error('read failed'));
+      },
+      configurable: true,
+    });
+  });
+  await page.goto('/');
+  await load(page);
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-decision-release').click();
+  await page.getByTestId('analysis-apply').click();
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'unreadable.json', mimeType: 'application/json', buffer: Buffer.from('{}'),
+  });
+
+  await expect(page.getByTestId('process-import-error')).toContainText('Не удалось прочитать файл');
+  await expect(page.getByTestId('process-title')).toContainText('Выдача экспоната');
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+  await compare(page, '133 мин', '342 000,00 ₽');
+});
+
+test('более новый битый выбор отменяет старое чтение процесса', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = File.prototype.text;
+    Object.defineProperty(File.prototype, 'text', {
+      value: function (this: File) {
+        if (this.name !== 'lagged-process.json') return original.call(this);
+        let release: () => void = () => {};
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        const done = gate.then(() => original.call(this));
+        Object.assign(window, { finishProcessRead: () => { release(); return done; } });
+        return done;
+      },
+      configurable: true,
+    });
+  });
+  await page.goto('/');
+  await load(page);
+  const bytes = await readFile(publicFixture('processes/P001.json'));
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'lagged-process.json', mimeType: 'application/json', buffer: bytes,
+  });
+  await expect.poll(() => page.evaluate(() => 'finishProcessRead' in window)).toBe(true);
+
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{'),
+  });
+  await expect(page.getByTestId('process-import-error')).toContainText(/JSON|строк/i);
+
+  await page.evaluate(async () => {
+    await (window as unknown as { finishProcessRead: () => Promise<string> }).finishProcessRead();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  });
+  await expect(page.getByTestId('process-title')).toContainText('Выдача экспоната');
+  await expect(page.getByTestId('process-import-error')).toContainText(/JSON|строк/i);
+  await assertMetric(page, 'kpi-cycle', '160 мин');
+});
+
+test('рекомендации сохраняют условия сравнения и подтверждают замену правок', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  const dialogs: string[] = [];
+  let acceptDialog = false;
+  page.on('dialog', async (dialog) => {
+    dialogs.push(dialog.message());
+    if (acceptDialog) await dialog.accept();
+    else await dialog.dismiss();
+  });
+
+  await tab(page, 'to-be');
+  await page.getByTestId('context-rate').fill('0');
+  await assertMetric(page, 'cmp-cost-to-be', '0,00 ₽');
+
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-apply').click();
+  await expect(page.getByTestId('context-rate')).toHaveValue('0');
+  await assertMetric(page, 'cmp-cost-to-be', '0,00 ₽');
+  expect(dialogs).toEqual([]);
+
+  // The same overrides must not ask again.
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-apply').click();
+  expect(dialogs).toEqual([]);
+
+  await tab(page, 'to-be');
+  await step(page, 'release').click();
+  const editor = page.getByTestId('scenario-editor');
+  await editor.getByTestId('waiting-mode').selectOption('value');
+  await editor.getByTestId('waiting-value').fill('40');
+  await editor.getByTestId('waiting-assumption').fill('Два окна согласования вместо одного.');
+  await compare(page, '113 мин', '0,00 ₽');
+
+  acceptDialog = false;
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-apply').click();
+  expect(dialogs).toHaveLength(1);
+  await expect(page.getByTestId('tab-analysis')).toHaveAttribute('aria-selected', 'true');
+  await tab(page, 'to-be');
+  await expect(page.getByTestId('context-rate')).toHaveValue('0');
+  await compare(page, '113 мин', '0,00 ₽');
+
+  acceptDialog = true;
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-apply').click();
+  expect(dialogs).toHaveLength(2);
+  await expect(page.getByTestId('context-rate')).toHaveValue('0');
+  await compare(page, '133 мин', '0,00 ₽');
+});
+
+test('общий сброс спрашивает подтверждение при изменённом контексте', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  const dialogs: string[] = [];
+  let acceptDialog = false;
+  page.on('dialog', async (dialog) => {
+    dialogs.push(dialog.message());
+    if (acceptDialog) await dialog.accept();
+    else await dialog.dismiss();
+  });
+
+  await tab(page, 'to-be');
+  await page.getByTestId('context-rate').fill('1200');
+  await assertMetric(page, 'cmp-cost-to-be', '780 000,00 ₽');
+
+  await page.getByTestId('reset-scenario').click();
+  expect(dialogs).toHaveLength(1);
+  await expect(page.getByTestId('context-rate')).toHaveValue('1200');
+  await assertMetric(page, 'cmp-cost-to-be', '780 000,00 ₽');
+
+  acceptDialog = true;
+  await page.getByTestId('reset-scenario').click();
+  expect(dialogs).toHaveLength(2);
+  await expect(page.getByTestId('context-rate')).toHaveValue('900');
+  await assertMetric(page, 'cmp-cost-to-be', '585 000,00 ₽');
+});
+
+test('Оставить как есть сохраняет условия сравнения и подтверждает удаление правок', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  const dialogs: string[] = [];
+  let acceptDialog = false;
+  page.on('dialog', async (dialog) => {
+    dialogs.push(dialog.message());
+    if (acceptDialog) await dialog.accept();
+    else await dialog.dismiss();
+  });
+
+  await tab(page, 'to-be');
+  await page.getByTestId('context-rate').fill('0');
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-keep').click();
+  await expect(page.getByTestId('context-rate')).toHaveValue('0');
+  await assertMetric(page, 'cmp-cost-to-be', '0,00 ₽');
+  expect(dialogs).toEqual([]);
+
+  // Recommendations create saved step edits; keeping as is must confirm their removal.
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-apply').click();
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+  await tab(page, 'analysis');
+
+  acceptDialog = false;
+  await page.getByTestId('analysis-keep').click();
+  expect(dialogs).toHaveLength(1);
+  await expect(page.getByTestId('tab-analysis')).toHaveAttribute('aria-selected', 'true');
+  await tab(page, 'to-be');
+  await expect(page.getByTestId('context-rate')).toHaveValue('0');
+  await compare(page, '133 мин', '0,00 ₽');
+
+  acceptDialog = true;
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-keep').click();
+  expect(dialogs).toHaveLength(2);
+  await expect(page.getByTestId('context-rate')).toHaveValue('0');
+  await assertMetric(page, 'cmp-active-to-be', '65 мин');
+  await compare(page, '160 мин', '0,00 ₽');
+});
+
+/** Rebuild the JSON with every object's keys in reverse order (arrays keep order). */
+function reverseObjectKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(reverseObjectKeys);
+  if (value && typeof value === 'object') {
+    const source = value as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(source).reverse().map((key) => [key, reverseObjectKeys(source[key])]));
+  }
+  return value;
+}
+
+test('«К примерам» сохраняет вкладку, этап и черновик; возврат ставит фокус на триггер', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  await tab(page, 'to-be');
+  await step(page, 'release').click();
+  const editor = page.getByTestId('scenario-editor');
+  // Start changing the step first: rationale appears once the editor is touched.
+  await editor.getByTestId('waiting-mode').selectOption('value');
+  await editor.getByTestId('rationale-input').fill('Черновик до перехода к примерам.');
+  await editor.getByTestId('waiting-value').fill('abc');
+  await expect(editor.locator('[data-error-path$="/waiting_min"]')).toBeVisible();
+
+  await page.getByTestId('show-samples').click();
+  await expect(page.getByTestId('empty-state')).toBeVisible();
+  await expect(page.getByTestId('empty-heading')).toBeFocused();
+  await expect(page.getByTestId('continue-process')).toBeVisible();
+  // The examples screen has its own actions: no workbench tabs or duplicate trigger.
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(page.getByTestId('show-samples')).toHaveCount(0);
+  await expect(page.getByTestId('toast')).toHaveCount(0);
+  // The workbench is hidden, not unmounted.
+  await expect(page.getByTestId('scenario-editor')).toBeHidden();
+
+  await page.getByTestId('continue-process').click();
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+  await expect(step(page, 'release')).toHaveAttribute('aria-pressed', 'true');
+  await expect(editor.getByTestId('rationale-input')).toHaveValue('Черновик до перехода к примерам.');
+  await expect(editor.getByTestId('waiting-value')).toHaveValue('abc');
+  await expect(editor.locator('[data-error-path$="/waiting_min"]')).toBeVisible();
+  await expect(page.getByTestId('show-samples')).toBeFocused();
+
+  // The first screen keeps its original behaviour.
+  await page.reload();
+  await expect(page.getByTestId('empty-state')).toBeVisible();
+  await expect(page.getByTestId('continue-process')).toHaveCount(0);
+});
+
+test('тот же процесс не сбрасывает работу, другой подтверждает замену', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  const dialogs: string[] = [];
+  let acceptDialog = false;
+  page.on('dialog', async (dialog) => {
+    dialogs.push(dialog.message());
+    if (acceptDialog) await dialog.accept();
+    else await dialog.dismiss();
+  });
+
+  await tab(page, 'to-be');
+  await page.getByTestId('context-rate').fill('1200');
+  await assertMetric(page, 'cmp-cost-to-be', '780 000,00 ₽');
+
+  // Same snapshot, different object key order: no reset, no confirmation.
+  const source = JSON.parse(await readFile(fixture, 'utf8')) as unknown;
+  await page.getByTestId('file-input').setInputFiles(file('same-reordered.json', reverseObjectKeys(source)));
+  await expect(page.getByTestId('toast')).toContainText('Этот процесс уже открыт');
+  expect(dialogs).toEqual([]);
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('context-rate')).toHaveValue('1200');
+
+  // An invalid local draft counts as unsaved work even though it is not in the scenario.
+  await step(page, 'release').click();
+  const editor = page.getByTestId('scenario-editor');
+  await editor.getByTestId('waiting-mode').selectOption('value');
+  await editor.getByTestId('waiting-value').fill('abc');
+  await expect(editor.locator('[data-error-path$="/waiting_min"]')).toBeVisible();
+
+  await page.getByTestId('file-input').setInputFiles(publicFixture('processes/P001.json'));
+  await expect.poll(() => dialogs.length).toBe(1);
+  await expect(page.getByTestId('toast')).toContainText('Текущий процесс сохранён.');
+  await expect(page.getByTestId('process-title')).toContainText('Выдача экспоната');
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+  await expect(editor.getByTestId('waiting-value')).toHaveValue('abc');
+  await expect(page.getByTestId('context-rate')).toHaveValue('1200');
+  await compare(page, '160 мин', '780 000,00 ₽');
+
+  acceptDialog = true;
+  await page.getByTestId('file-input').setInputFiles(publicFixture('processes/P001.json'));
+  await expect.poll(() => dialogs.length).toBe(2);
+  await expect(page.getByTestId('process-title')).toContainText('Обработка корпоративной заявки');
+  await expect(page.getByTestId('tab-as-is')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('невалидная ставка контекста удерживает замену процесса', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = File.prototype.text;
+    Object.defineProperty(File.prototype, 'text', {
+      value: function (this: File) {
+        if (this.name !== 'lagged-context.json') return original.call(this);
+        let release: () => void = () => {};
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        const done = gate.then(() => original.call(this));
+        Object.assign(window, { finishProcessRead: () => { release(); return done; } });
+        return done;
+      },
+      configurable: true,
+    });
+  });
+  await page.goto('/');
+  await load(page);
+  await tab(page, 'to-be');
+  await step(page, 'release').click();
+  await page.getByTestId('context-rate').fill('abc');
+  await expect(page.getByTestId('context-issues')).toContainText('Ставка: введите число');
+  await expect(page.getByTestId('context-rate')).toHaveAttribute('aria-invalid', 'true');
+
+  const bytes = await readFile(publicFixture('processes/P001.json'));
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'lagged-context.json', mimeType: 'application/json', buffer: bytes,
+  });
+  await expect.poll(() => page.evaluate(() => 'finishProcessRead' in window)).toBe(true);
+
+  const dialogs: string[] = [];
+  page.on('dialog', async (dialog) => {
+    dialogs.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await page.evaluate(async () => {
+    await (window as unknown as { finishProcessRead: () => Promise<string> }).finishProcessRead();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  });
+
+  // An invalid context field is unsaved work even with an empty saved scenario.
+  await expect.poll(() => dialogs.length).toBe(1);
+  await expect(page.getByTestId('process-title')).toContainText('Выдача экспоната');
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('context-rate')).toHaveValue('abc');
+  await expect(page.getByTestId('context-issues')).toContainText('Ставка: введите число');
+  await expect(step(page, 'release')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('inspector').getByRole('heading', { name: 'Согласование выдачи' })).toBeVisible();
+  await compare(page, '160 мин', '585 000,00 ₽');
+});
+
+test('невалидный черновик этапа без контекста удерживает замену процесса', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  await tab(page, 'to-be');
+  await step(page, 'release').click();
+  const editor = page.getByTestId('scenario-editor');
+  await editor.getByTestId('waiting-mode').selectOption('value');
+  await editor.getByTestId('waiting-value').fill('abc');
+  await expect(editor.locator('[data-error-path$="/waiting_min"]')).toBeVisible();
+  await expect(page.getByTestId('context-rate')).toHaveValue('900');
+
+  const dialogs: string[] = [];
+  page.on('dialog', async (dialog) => {
+    dialogs.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await page.getByTestId('file-input').setInputFiles(publicFixture('processes/P001.json'));
+  await expect.poll(() => dialogs.length).toBe(1);
+  await expect(page.getByTestId('process-title')).toContainText('Выдача экспоната');
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+  await expect(editor.getByTestId('waiting-value')).toHaveValue('abc');
+  await expect(editor.locator('[data-error-path$="/waiting_min"]')).toBeVisible();
+  await expect(page.getByTestId('context-rate')).toHaveValue('900');
+  await compare(page, '160 мин', '585 000,00 ₽');
+});
+
+test('позднее чтение процесса спрашивает по актуальному сценарию', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = File.prototype.text;
+    Object.defineProperty(File.prototype, 'text', {
+      value: function (this: File) {
+        if (this.name !== 'lagged-process.json') return original.call(this);
+        let release: () => void = () => {};
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        const done = gate.then(() => original.call(this));
+        Object.assign(window, { finishProcessRead: () => { release(); return done; } });
+        return done;
+      },
+      configurable: true,
+    });
+  });
+  await page.goto('/');
+  await load(page);
+  const bytes = await readFile(publicFixture('processes/P001.json'));
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'lagged-process.json', mimeType: 'application/json', buffer: bytes,
+  });
+  await expect.poll(() => page.evaluate(() => 'finishProcessRead' in window)).toBe(true);
+
+  // The scenario changes while the file is still being read.
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-apply').click();
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+
+  const dialogs: string[] = [];
+  page.on('dialog', async (dialog) => {
+    dialogs.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await page.evaluate(async () => {
+    await (window as unknown as { finishProcessRead: () => Promise<string> }).finishProcessRead();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  });
+  await expect.poll(() => dialogs.length).toBe(1);
+  await expect(page.getByTestId('process-title')).toContainText('Выдача экспоната');
+  await expect(page.getByTestId('tab-to-be')).toHaveAttribute('aria-selected', 'true');
+  await compare(page, '133 мин', '342 000,00 ₽');
+});
+
+test('правая панель прокручивает тело, шапка и страница остаются на месте', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await page.goto('/');
+  await load(page);
+  await tab(page, 'to-be');
+  await step(page, 'release').click();
+
+  const inspector = page.getByTestId('inspector');
+  const body = inspector.locator('.inspector-body');
+  await expect.poll(() => body.evaluate((element) => element.scrollHeight > element.clientHeight + 4)).toBe(true);
+  await expect(inspector.getByRole('heading', { name: 'Согласование выдачи' })).toBeVisible();
+  await body.hover();
+  const headTop = (await inspector.locator('.inspector-head').boundingBox())!.y;
+  const scrollY = await page.evaluate(() => window.scrollY);
+
+  await page.mouse.wheel(0, 120);
+  await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+  expect((await inspector.locator('.inspector-head').boundingBox())!.y).toBeCloseTo(headTop, 0);
+
+  // Chaining is contained at both body edges: the page stays where it was.
+  await body.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await page.mouse.wheel(0, 300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+  await body.evaluate((element) => { element.scrollTop = 0; });
+  await page.mouse.wheel(0, -300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+
+  // The last control stays reachable and Tab can leave the panel (no focus trap).
+  const apply = body.getByTestId('apply-step');
+  await apply.focus();
+  await expect(apply).toBeFocused();
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[data-testid="inspector"]')))).toBe(false);
+});
+
+test('длинная роль не выталкивает прокручиваемое тело панели', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 720 });
+  const source = JSON.parse(await readFile(fixture, 'utf8')) as {
+    steps: Array<Record<string, unknown>>;
+  };
+  const longRole = 'Руководитель направления проверки выставочных документов '.repeat(20);
+  source.steps[0].role = longRole;
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles(file('long-role.json', source));
+  await expect(page.getByTestId('graph-canvas')).toBeVisible();
+  await closeNotice(page);
+  await tab(page, 'to-be');
+
+  const inspector = page.getByTestId('inspector');
+  const head = inspector.locator('.inspector-head');
+  const body = inspector.locator('.inspector-body');
+  const subline = head.locator('.step-subline');
+  await expect(subline).toHaveAttribute('title', new RegExp(longRole.slice(0, 40)));
+  const headHeight = (await head.boundingBox())!.height;
+  expect(headHeight).toBeLessThan(180);
+  await expect.poll(() => body.evaluate((element) => element.scrollHeight > element.clientHeight + 4)).toBe(true);
+});
+
+test('на мобильном правая панель не запирает естественную прокрутку', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await load(page);
+  await tab(page, 'to-be');
+  await page.getByTestId('inspector').scrollIntoViewIfNeeded();
+  const overflow = await page.getByTestId('inspector').locator('.inspector-body')
+    .evaluate((element) => getComputedStyle(element).overflowY);
+  expect(overflow).not.toBe('auto');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+});
+
+test('после рекомендаций и плана фокус и прокрутка у KPI', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  const kpi = page.getByTestId('tobe-compare');
+
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-apply').click();
+  await expect(kpi).toBeFocused();
+  const headerHeight = (await page.locator('.app-header').boundingBox())!.height;
+  const firstTop = (await kpi.boundingBox())!.y;
+  expect(firstTop).toBeGreaterThanOrEqual(headerHeight);
+  expect(firstTop).toBeLessThan(headerHeight + 96);
+
+  // An ordinary return to To-Be must not refocus the consumed KPI request.
+  await tab(page, 'analysis');
+  await tab(page, 'to-be');
+  expect(await page.evaluate(() => document.activeElement?.id)).not.toBe('tobe-compare');
+
+  // The next explicit recommendation still focuses again.
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-apply').click();
+  await expect(kpi).toBeFocused();
+
+  await tab(page, 'goal');
+  await page.getByTestId('goal-kind').selectOption('cycle_target_min');
+  await page.getByTestId('goal-level-result-cautious').click();
+  await page.getByTestId('goal-value').fill('140');
+  await page.getByTestId('goal-switch-bolder').click();
+  await page.getByTestId('goal-apply').click();
+  await expect(kpi).toBeFocused();
+  const secondTop = (await kpi.boundingBox())!.y;
+  expect(secondTop).toBeGreaterThanOrEqual(headerHeight);
+  expect(secondTop).toBeLessThan(headerHeight + 96);
+});
+
+test('активный пример закрывает список и возвращает фокус', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('sample-P001').click();
+  await expect(page.getByTestId('graph-canvas')).toBeVisible();
+  await closeNotice(page);
+
+  await page.getByTestId('show-samples').click();
+  await expect(page.getByTestId('empty-state')).toBeVisible();
+  await page.getByTestId('sample-P001').click();
+
+  // The already active example only closes the list; the process stays open.
+  await expect(page.getByTestId('empty-state')).toHaveCount(0);
+  await expect(page.getByTestId('show-samples')).toBeFocused();
+  await expect(page.getByTestId('tab-as-is')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('process-title')).toContainText('Обработка корпоративной заявки');
+});
+
+test('та же карточка примера после открытия файлом и ошибки импорта', async ({ page }) => {
+  await page.goto('/');
+  await load(page, publicFixture('processes/P001.json'));
+
+  // P001 was opened as a file, not through the sample card.
+  await page.getByTestId('show-samples').click();
+  await page.getByTestId('sample-P001').click();
+  await expect(page.getByTestId('empty-state')).toHaveCount(0);
+  await expect(page.getByTestId('show-samples')).toBeFocused();
+  await expect(page.getByTestId('process-title')).toContainText('Обработка корпоративной заявки');
+
+  // A failed process import must not stop the same snapshot from closing the list.
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{"name":\n'),
+  });
+  await expect(page.getByTestId('process-import-error')).toBeVisible();
+  await page.getByTestId('show-samples').click();
+  await expect(page.getByTestId('import-error')).toBeVisible();
+  await page.getByTestId('sample-P001').click();
+  await expect(page.getByTestId('empty-state')).toHaveCount(0);
+  await expect(page.getByTestId('show-samples')).toBeFocused();
+  await expect(page.getByTestId('process-import-error')).toHaveCount(0);
+  await expect(page.getByTestId('import-error')).toHaveCount(0);
+  await expect(page.getByTestId('process-title')).toContainText('Обработка корпоративной заявки');
+});
+
+test('отложенный импорт сценария под примерами не уводит из Анализа', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = File.prototype.text;
+    Object.defineProperty(File.prototype, 'text', {
+      value: function (this: File) {
+        if (this.name !== 'lagged-examples-scenario.json') return original.call(this);
+        let release: () => void = () => {};
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        const done = gate.then(() => original.call(this));
+        Object.assign(window, { finishScenarioRead: () => { release(); return done; } });
+        return done;
+      },
+      configurable: true,
+    });
+  });
+  await page.goto('/');
+  await load(page);
+  await tab(page, 'to-be');
+  await page.getByTestId('scenario-file-input').setInputFiles(file('lagged-examples-scenario.json', scenario('MUSEUM-LOAN-01', [
+    { step_id: 'request', technology: 'rpa', rationale: 'Автоматизация регистрации запроса.' },
+  ])));
+  await expect.poll(() => page.evaluate(() => 'finishScenarioRead' in window)).toBe(true);
+
+  // The selection changes while the scenario file is still being read.
+  await tab(page, 'analysis');
+  await page.getByTestId('show-samples').click();
+  await expect(page.getByTestId('empty-state')).toBeVisible();
+
+  await page.evaluate(async () => {
+    await (window as unknown as { finishScenarioRead: () => Promise<string> }).finishScenarioRead();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  });
+  await expect(page.getByTestId('toast')).toContainText('проверен и применён');
+  // The valid scenario is applied, but the list and the Analysis tab stay selected.
+  await expect(page.getByTestId('empty-state')).toBeVisible();
+  await expect(page.getByTestId('continue-process')).toBeVisible();
+
+  await page.getByTestId('continue-process').click();
+  await expect(page.getByTestId('tab-analysis')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#panel-analysis')).toBeVisible();
+
+  await tab(page, 'to-be');
+  await expect(page.getByTestId('scenario-empty')).toHaveCount(0);
+});
+
+test('на экране примеров ошибка процесса показывается один раз', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{"name":\n'),
+  });
+  await expect(page.getByTestId('process-import-error')).toBeVisible();
+
+  await page.getByTestId('show-samples').click();
+  await expect(page.getByTestId('process-import-error')).toHaveCount(0);
+  await expect(page.getByTestId('import-error')).toHaveCount(1);
+  await expect(page.getByTestId('import-error')).toContainText(/JSON|строк/i);
 });

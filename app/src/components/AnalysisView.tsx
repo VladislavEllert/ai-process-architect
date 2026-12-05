@@ -5,7 +5,7 @@ import { formatHours, formatMinutes, formatNumber, formatPercent } from '../core
 import { factorText, formatSignalValue, plural, safeMinutes } from '../lib/format';
 import { LEVEL_LABEL } from '../lib/labels';
 import { Icon } from './Icon';
-import { InspectorShell, StepHeading } from './Inspector';
+import { InspectorShell } from './Inspector';
 
 interface AnalysisViewProps {
   process: ProcessSnapshot;
@@ -130,10 +130,10 @@ export function AnalysisView({
           selectedStepId={step?.step_id ?? null}
           onSelect={onSelect}
           testId="analysis-detail"
+          scroll
         >
           {step && decision ? (
             <div className="inspector-body">
-              <StepHeading step={step} />
               <DecisionDetail decision={decision} />
             </div>
           ) : (

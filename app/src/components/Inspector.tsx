@@ -56,6 +56,7 @@ export function InspectorShell({
   selectedStepId,
   onSelect,
   testId,
+  scroll = false,
   children,
 }: {
   label: string;
@@ -63,14 +64,23 @@ export function InspectorShell({
   selectedStepId: string | null;
   onSelect: (stepId: string) => void;
   testId: string;
+  /** Wide screens: keep the head in place and scroll the body inside the viewport. */
+  scroll?: boolean;
   children: ReactNode;
 }) {
   const index = steps.findIndex((s) => s.step_id === selectedStepId);
+  const current = index === -1 ? null : steps[index];
   return (
-    <aside className="inspector panel" aria-label={label} data-testid={testId}>
-      {index !== -1 && (
+    <aside className={scroll ? 'inspector inspector-scroll panel' : 'inspector panel'} aria-label={label} data-testid={testId}>
+      {index !== -1 && current && (
         <div className="inspector-head">
-          <span className="step-counter">Этап {index + 1} из {steps.length}</span>
+          <div className="inspector-head-main">
+            <span className="step-counter">Этап {index + 1} из {steps.length}</span>
+            <h2 className="step-title" data-testid="inspector-step-name" title={`${current.name} · ID этапа: ${current.step_id}`}>{current.name}</h2>
+            <p className="step-subline" title={`${current.role} · ${ACTION_LABEL[current.action_type]}`}>
+              {current.role} · {ACTION_LABEL[current.action_type]}
+            </p>
+          </div>
           <StepNav steps={steps} index={index} onSelect={onSelect} />
         </div>
       )}
@@ -159,7 +169,6 @@ export function AsIsInspector({
     <InspectorShell label="Инспектор этапа" steps={steps} selectedStepId={selectedStepId} onSelect={onSelect} testId="inspector">
       {step ? (
         <div className="inspector-body">
-          <StepHeading step={step} testId="inspector-step-name" />
           <StepDescription step={step} />
           <StepTimes step={step} />
           <StepFacts step={step} totalCycle={totalCycle} />

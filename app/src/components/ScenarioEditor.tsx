@@ -15,7 +15,7 @@ import { numberText } from '../lib/format';
 import { FieldError } from './IssueList';
 import { isRequiredTextIssue, issueFor, lastSegment } from '../lib/fieldErrors';
 import { Icon } from './Icon';
-import { StepHeading, StepTimes } from './Inspector';
+import { StepTimes } from './Inspector';
 
 interface ScenarioEditorProps {
   process: ProcessSnapshot;
@@ -25,6 +25,7 @@ interface ScenarioEditorProps {
   resetToken: number;
   onCommit: (next: Scenario, issues: Issue[], silent?: boolean) => void;
   onIssues: (issues: Issue[]) => void;
+  onDraftChange?: (dirty: boolean) => void;
   onResetStep: () => void;
 }
 
@@ -36,6 +37,7 @@ export function ScenarioEditor({
   resetToken,
   onCommit,
   onIssues,
+  onDraftChange,
   onResetStep,
 }: ScenarioEditorProps) {
   const override = scenario.step_overrides.find((o) => o.step_id === step.step_id);
@@ -52,14 +54,21 @@ export function ScenarioEditor({
     setTouched(false);
     setAttempted(false);
     onIssues([]);
+    onDraftChange?.(false);
     // reset only on step change or an external scenario replacement
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step.step_id, resetToken]);
+
+  // A draft that never passed validation lives only in this component, so the
+  // process loader has to know about it before replacing the process.
+  useEffect(() => () => onDraftChange?.(false), [onDraftChange]);
 
   const evaluate = (next: OverrideDraft, silent: boolean) => {
     const built = buildOverrideCandidate(process, scenario, step, next);
     setLocalIssues(built.issues);
     onIssues(built.issues);
+    const committed = Boolean(built.scenario && !hasError(built.issues));
+    onDraftChange?.(!committed);
     if (built.scenario && !hasError(built.issues)) onCommit(built.scenario, built.issues, silent);
     return built;
   };
@@ -112,7 +121,6 @@ export function ScenarioEditor({
 
   return (
     <div className="editor" data-testid="scenario-editor">
-      <StepHeading step={step} />
       <StepTimes step={step} />
 
       {(decision.verdict === 'change' || hasOverride) && (

@@ -6,6 +6,7 @@ import type {
   Issue,
   ProcessSnapshot,
   Scenario,
+  StepOverride,
 } from './core/model';
 import {
   analyze,
@@ -34,15 +35,16 @@ import { SAMPLES, type Sample } from './samples';
 import { LEVEL_LABEL, type GoalKind } from './lib/labels';
 import { errorsOf, issueCounts, warningsOf } from './lib/issues';
 import { plural } from './lib/format';
+import { scenarioIsEmpty } from './lib/scenarioDraft';
 
 type Notice = { kind: 'ok' | 'error' | 'info'; text: string };
+type LoadOutcome = 'loaded' | 'same' | 'invalid' | 'cancelled';
 
 interface CommitOptions {
   silent?: boolean;
   bumpRevision?: boolean;
   clearDrafts?: boolean;
   successText?: string;
-  focusIssuesOnError?: boolean;
 }
 
 export default function App() {
@@ -57,6 +59,8 @@ export default function App() {
   const [externalIssues, setExternalIssues] = useState<Issue[]>([]);
   const [scenarioRevision, setScenarioRevision] = useState(0);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [examplesOpen, setExamplesOpen] = useState(false);
+  const [kpiFocusRequest, setKpiFocusRequest] = useState(0);
 
   const [goalKind, setGoalKind] = useState<GoalKind>('cycle_reduction_pct');
   const [goalValue, setGoalValue] = useState('20');
@@ -70,7 +74,14 @@ export default function App() {
   const scenarioActionRef = useRef(0);
   const scenarioImportIntentRef = useRef(0);
   const processRef = useRef<ProcessSnapshot | null>(null);
+  const scenarioRef = useRef<Scenario | null>(null);
+  // Each editor clears only its own draft indicator on commit, reset or unmount.
+  const draftSourcesRef = useRef<Set<'context' | 'step'>>(new Set());
+  const examplesOpenRef = useRef(false);
+  const samplesButtonRef = useRef<HTMLButtonElement | null>(null);
   processRef.current = process;
+  scenarioRef.current = scenario;
+  examplesOpenRef.current = examplesOpen;
 
   const analysis: Analysis | null = useMemo(() => (process ? analyze(process) : null), [process]);
   const comparison = useMemo(
@@ -95,6 +106,23 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
+  useEffect(() => {
+    if (!examplesOpen) return;
+    // The workbench is only hidden, never unmounted, so its draft survives.
+    // Focus cannot stay inside a hidden region: move it to the examples heading.
+    document.getElementById('empty-heading')?.focus();
+  }, [examplesOpen]);
+
+  useEffect(() => {
+    if (kpiFocusRequest === 0 || tab !== 'to-be') return;
+    const element = document.getElementById('tobe-compare');
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ block: 'start' });
+    // Consume the request: a later ordinary return to To-Be must not refocus.
+    setKpiFocusRequest(0);
+  }, [kpiFocusRequest, tab]);
+
   const resetWorkbench = useCallback(() => {
     processEpochRef.current += 1;
     scenarioActionRef.current += 1;
@@ -110,21 +138,67 @@ export default function App() {
     setScenarioRevision((v) => v + 1);
     setTab('as-is');
     setNotice(null);
+    setExamplesOpen(false);
+    setKpiFocusRequest(0);
+    draftSourcesRef.current.clear();
     setGoalKind('cycle_reduction_pct');
     setGoalValue('20');
     setGoalLevel('base');
   }, []);
 
+  const beginProcessIntent = useCallback(() => {
+    // A new process intent immediately invalidates an in-flight scenario import
+    // and any older process file read, even before the new file resolves.
+    loadIntentRef.current += 1;
+    processEpochRef.current += 1;
+    scenarioActionRef.current += 1;
+    scenarioImportIntentRef.current += 1;
+    return loadIntentRef.current;
+  }, []);
+
   const loadText = useCallback(
-    (text: string, source: string) => {
-      loadIntentRef.current += 1;
-      resetWorkbench();
-      setSourceName(source);
+    (text: string, source: string): LoadOutcome => {
       const result = validateProcess(text);
       if (!result.ok) {
+        // Validate before clearing, so a broken file keeps the active process,
+        // tab, selected step, scenario, KPI and in-progress edits.
+        setSourceName(source);
         setImportIssues(result.errors);
-        return false;
+        setNotice({
+          kind: 'error',
+          text: processRef.current
+            ? 'Новый процесс не загружен. Текущий процесс и сценарий сохранены.'
+            : 'Файл процесса не загружен.',
+        });
+        return 'invalid';
       }
+      const current = processRef.current;
+      // Compare the whole validated snapshot, not just process_id: key order must
+      // not matter, and the same process must not throw away the workbench state.
+      if (current && canonicalJson(current) === canonicalJson(result.value)) {
+        setImportIssues([]);
+        setExamplesOpen(false);
+        setNotice({ kind: 'info', text: 'Этот процесс уже открыт. Изменения сохранены.' });
+        return 'same';
+      }
+      if (current) {
+        // Read the latest state at completion: a scenario may have been applied
+        // while the file was being read.
+        const hasWork = Boolean(
+          (scenarioRef.current && !scenarioIsEmpty(scenarioRef.current)) || draftSourcesRef.current.size > 0,
+        );
+        if (
+          hasWork &&
+          !window.confirm(
+            'Открыть другой процесс? Сохранённые изменения To-Be, условия сравнения и незавершённый черновик будут потеряны.',
+          )
+        ) {
+          setNotice({ kind: 'info', text: 'Текущий процесс сохранён.' });
+          return 'cancelled';
+        }
+      }
+      resetWorkbench();
+      setSourceName(source);
       processRef.current = result.value;
       setProcess(result.value);
       setScenario(emptyScenario(result.value));
@@ -134,27 +208,20 @@ export default function App() {
         kind: 'ok',
         text: `Загружен «${result.value.name}»`,
       });
-      return true;
+      return 'loaded';
     },
     [resetWorkbench],
   );
 
   const loadProcessFile = useCallback(
     async (file: File) => {
-      const loadToken = loadIntentRef.current + 1;
-      loadIntentRef.current = loadToken;
-      // A new process intent immediately invalidates an in-flight scenario import
-      // and any older process file read, even before the new file resolves.
-      processEpochRef.current += 1;
-      scenarioActionRef.current += 1;
-      scenarioImportIntentRef.current += 1;
+      const loadToken = beginProcessIntent();
       try {
         const text = await file.text();
         if (loadToken !== loadIntentRef.current) return;
         loadText(text, file.name);
       } catch {
         if (loadToken !== loadIntentRef.current) return;
-        resetWorkbench();
         setSourceName(file.name);
         setImportIssues([
           {
@@ -164,16 +231,28 @@ export default function App() {
             path: '',
           },
         ]);
+        setNotice({
+          kind: 'error',
+          text: processRef.current
+            ? 'Не удалось прочитать файл. Текущий процесс и сценарий сохранены.'
+            : 'Не удалось прочитать файл. Выберите текстовый JSON-файл процесса.',
+        });
       }
     },
-    [loadText, resetWorkbench],
+    [beginProcessIntent, loadText],
   );
 
   const loadSample = useCallback(
     (sample: Sample) => {
-      loadText(sample.text, `Пример ${sample.id}`);
+      beginProcessIntent();
+      // The validated-snapshot outcome alone decides whether the card is the
+      // active one; the file name or a previous import error must not matter.
+      const outcome = loadText(sample.text, `Пример ${sample.id}`);
+      if (outcome === 'same') {
+        window.requestAnimationFrame(() => samplesButtonRef.current?.focus());
+      }
     },
-    [loadText],
+    [beginProcessIntent, loadText],
   );
 
   const commitScenario = useCallback(
@@ -185,7 +264,7 @@ export default function App() {
         if (!options.silent) {
           setNotice({ kind: 'error', text: 'Сценарий не прошёл проверку. Показан последний валидный сценарий.' });
         }
-        if (options.focusIssuesOnError) setTab('to-be');
+        // Stay on the tab that started the action; its alert shows the issue.
         return false;
       }
       scenarioActionRef.current += 1;
@@ -213,6 +292,13 @@ export default function App() {
     setContextIssues(issues);
   }, []);
 
+  const handleDraftChange = useCallback((source: 'context' | 'step', dirty: boolean) => {
+    if (dirty) draftSourcesRef.current.add(source);
+    else draftSourcesRef.current.delete(source);
+  }, []);
+  const handleStepDraftChange = useCallback((dirty: boolean) => handleDraftChange('step', dirty), [handleDraftChange]);
+  const handleContextDraftChange = useCallback((dirty: boolean) => handleDraftChange('context', dirty), [handleDraftChange]);
+
   const handleStepCommit = useCallback(
     (next: Scenario, issues: Issue[], silent?: boolean) => {
       setStepIssues(issues);
@@ -238,7 +324,10 @@ export default function App() {
   }, [process, scenario, selectedStepId, commitScenario]);
 
   const handleResetScenario = useCallback(() => {
-    if (!process) return;
+    if (!process || !scenario) return;
+    if (!scenarioIsEmpty(scenario) && !window.confirm('Сбросить все изменения To-Be и условия сравнения?')) {
+      return;
+    }
     const next = emptyScenario(process);
     if (
       commitScenario(next, {
@@ -252,7 +341,7 @@ export default function App() {
       setContextIssues([]);
       setExternalIssues([]);
     }
-  }, [process, commitScenario]);
+  }, [process, scenario, commitScenario]);
 
   const handleResetContext = useCallback(() => {
     if (!process || !scenario) return;
@@ -276,9 +365,11 @@ export default function App() {
         bumpRevision: true,
         clearDrafts: true,
         successText,
-        focusIssuesOnError: true,
       });
-      if (ok) setTab('to-be');
+      if (ok) {
+        setTab('to-be');
+        setKpiFocusRequest((v) => v + 1);
+      }
       return ok;
     },
     [commitScenario],
@@ -287,16 +378,40 @@ export default function App() {
   const handleApplyRecommendations = useCallback(() => {
     if (!analysis || !process) return;
     if (analysis.verdict === 'improve') {
-      applyExternalScenario(analysis.recommended, 'Рекомендации применены в To-Be. Эффект — гипотеза, не измеренный результат.');
+      const recommended: Scenario = scenario?.comparison_context
+        ? { ...analysis.recommended, comparison_context: scenario.comparison_context }
+        : analysis.recommended;
+      const replacesEdits = Boolean(
+        scenario &&
+          scenario.step_overrides.length > 0 &&
+          overridesWouldBeReplaced(scenario.step_overrides, recommended.step_overrides),
+      );
+      if (
+        replacesEdits &&
+        !window.confirm('Применение рекомендаций заменит сохранённые изменения этапов. Продолжить?')
+      ) {
+        return;
+      }
+      applyExternalScenario(recommended, 'Рекомендации применены в To-Be. Эффект — гипотеза, не измеренный результат.');
     } else {
       applyExternalScenario(emptyScenario(process), 'Процесс оставлен как есть.');
     }
-  }, [analysis, process, applyExternalScenario]);
+  }, [analysis, process, scenario, applyExternalScenario]);
 
   const handleKeepAsIs = useCallback(() => {
-    if (!process) return;
-    applyExternalScenario(emptyScenario(process), 'Процесс оставлен как есть.');
-  }, [process, applyExternalScenario]);
+    if (!process || !scenario) return;
+    // "Keep as is" clears step overrides but keeps the comparison conditions.
+    const next: Scenario = scenario.comparison_context
+      ? { ...emptyScenario(process), comparison_context: scenario.comparison_context }
+      : emptyScenario(process);
+    if (
+      scenario.step_overrides.length > 0 &&
+      !window.confirm('Убрать сохранённые изменения этапов? Процесс останется как есть.')
+    ) {
+      return;
+    }
+    applyExternalScenario(next, 'Процесс оставлен как есть.');
+  }, [process, scenario, applyExternalScenario]);
 
   const handleApplyPlan = useCallback(
     (plan: GoalPlan) => {
@@ -328,20 +443,14 @@ export default function App() {
       try {
         text = await file.text();
       } catch {
-        if (stale()) {
-          setNotice({ kind: 'info', text: 'Импорт сценария отменён: процесс или сценарий уже изменился.' });
-          return;
-        }
+        if (stale()) return;
         setExternalIssues([
           { severity: 'error', code: 'file.read', message: 'Не удалось прочитать файл сценария.', path: '' },
         ]);
         setNotice({ kind: 'error', text: 'Не удалось прочитать файл сценария.' });
         return;
       }
-      if (stale()) {
-        setNotice({ kind: 'info', text: 'Импорт сценария отменён: процесс или сценарий уже изменился.' });
-        return;
-      }
+      if (stale()) return;
 
       const parsed = parseScenario(text);
       if (!parsed.ok) {
@@ -353,10 +462,7 @@ export default function App() {
       }
       const logical = validateScenario(processAtStart, parsed.value);
       const issues = [...parsed.warnings, ...logical];
-      if (stale()) {
-        setNotice({ kind: 'info', text: 'Импорт сценария отменён: процесс или сценарий уже изменился.' });
-        return;
-      }
+      if (stale()) return;
       if (hasErrors(issues)) {
         setExternalIssues(issues);
         setStepIssues([]);
@@ -370,7 +476,9 @@ export default function App() {
       setStepIssues([]);
       setContextIssues([]);
       setScenarioRevision((v) => v + 1);
-      setTab('to-be');
+      // Apply the valid scenario, but keep the current selection when the
+      // examples list is open; switching tabs there would hide the list.
+      if (!examplesOpenRef.current) setTab('to-be');
       setNotice({ kind: 'ok', text: `Сценарий «${parsed.value.name}» проверен и применён.` });
     },
     [process],
@@ -393,31 +501,66 @@ export default function App() {
 
   const openProcessPicker = useCallback(() => processFileRef.current?.click(), []);
   const handleSelect = useCallback((stepId: string) => setSelectedStepId(stepId), []);
+  const openExamples = useCallback(() => {
+    setExamplesOpen(true);
+    // The previous "loaded" toast belongs to the hidden workbench.
+    setNotice(null);
+  }, []);
+  const continueProcess = useCallback(() => {
+    setExamplesOpen(false);
+    // Return focus to the control that opened the examples overlay.
+    window.requestAnimationFrame(() => samplesButtonRef.current?.focus());
+  }, []);
+  const handleTabChange = useCallback((next: TabId) => {
+    setExamplesOpen(false);
+    setTab(next);
+  }, []);
 
   return (
     <div className="app" data-testid="app-shell">
-      <AppHeader process={process} onImport={openProcessPicker}>
-        {process && analysis && (
-          <Tabs active={tab} onChange={setTab} />
+      <AppHeader
+        process={process}
+        onImport={openProcessPicker}
+        onShowSamples={openExamples}
+        samplesOpen={examplesOpen}
+        samplesButtonRef={samplesButtonRef}
+      >
+        {process && analysis && !examplesOpen && (
+          <Tabs active={tab} onChange={handleTabChange} />
         )}
       </AppHeader>
 
       <main className="app-main container">
-        {process && scenario && analysis && scenarioIssues.length > 0 && tab === 'to-be' && (
+        {process && !examplesOpen && importIssues.some((issue) => issue.severity === 'error') && (
+          <details className="scenario-alert has-errors" open data-testid="process-import-error">
+            <summary>
+              <Icon name="alert" size={15} />
+              <span>
+                Новый процесс не загружен{sourceName ? ` · ${sourceName}` : ''}. Показан текущий процесс и сценарий.
+              </span>
+            </summary>
+            <IssueList issues={importIssues} dense showWhere testId="process-import-errors" />
+          </details>
+        )}
+
+        {process && scenario && analysis && scenarioIssues.length > 0 && (
           <ScenarioAlert issues={scenarioIssues} />
         )}
 
-        {!process && (
+        {(!process || examplesOpen) && (
           <EmptyState
             samples={SAMPLES}
             importIssues={importIssues}
             sourceName={sourceName}
+            processName={process?.name}
             onPickFile={openProcessPicker}
             onFile={(file) => void loadProcessFile(file)}
             onLoadSample={loadSample}
+            onContinue={process ? continueProcess : undefined}
           />
         )}
 
+        <div className="workbench-views" hidden={examplesOpen}>
         {process && analysis && tab === 'as-is' && (
           <AsIsView
             process={process}
@@ -452,6 +595,8 @@ export default function App() {
             onSelect={handleSelect}
             onCommitScenario={handleStepCommit}
             onIssues={handleStepIssues}
+            onStepDraftChange={handleStepDraftChange}
+            onContextDraftChange={handleContextDraftChange}
             onResetScenario={handleResetScenario}
             onResetStep={handleResetStep}
             onResetContext={handleResetContext}
@@ -477,6 +622,7 @@ export default function App() {
             onOpenToBe={() => setTab('to-be')}
           />
         )}
+        </div>
       </main>
 
       <input
@@ -501,6 +647,34 @@ export default function App() {
       )}
     </div>
   );
+}
+
+/** Stable JSON: object key order does not change the string, array order does. */
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.keys(value as Record<string, unknown>)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson((value as Record<string, unknown>)[key])}`);
+    return `{${entries.join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+const OVERRIDE_COMPARE_KEYS: readonly (keyof StepOverride)[] = [
+  'step_id', 'technology', 'rationale',
+  'processing_min', 'processing_factor', 'waiting_min', 'waiting_factor',
+  'processing_assumption', 'waiting_assumption', 'human_control',
+];
+
+function overrideSignature(override: StepOverride): string {
+  return JSON.stringify(OVERRIDE_COMPARE_KEYS.map((key) => [key, override[key] ?? null]));
+}
+
+/** True when at least one saved step edit differs from what the new scenario would store. */
+function overridesWouldBeReplaced(existing: readonly StepOverride[], next: readonly StepOverride[]): boolean {
+  const byStep = new Map(next.map((override) => [override.step_id, overrideSignature(override)]));
+  return existing.some((override) => byStep.get(override.step_id) !== overrideSignature(override));
 }
 
 function ScenarioAlert({ issues }: { issues: readonly Issue[] }) {

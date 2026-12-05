@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { ProcessSnapshot } from '../core/model';
 import { ThemeControl } from './ThemeControl';
 import { Icon } from './Icon';
@@ -6,10 +6,13 @@ import { Icon } from './Icon';
 interface AppHeaderProps {
   process: ProcessSnapshot | null;
   onImport: () => void;
+  onShowSamples: () => void;
+  samplesOpen?: boolean;
+  samplesButtonRef?: Ref<HTMLButtonElement>;
   children?: ReactNode;
 }
 
-export function AppHeader({ process, onImport, children }: AppHeaderProps) {
+export function AppHeader({ process, onImport, onShowSamples, samplesOpen = false, samplesButtonRef, children }: AppHeaderProps) {
   return (
     <header className="app-header">
       <div className="container topbar">
@@ -23,10 +26,24 @@ export function AppHeader({ process, onImport, children }: AppHeaderProps) {
 
         <div className="topbar-actions">
           {process && (
-            <button type="button" className="btn btn-secondary" onClick={onImport} data-testid="new-import" aria-label="Импорт JSON" title="Импорт JSON">
-              <Icon name="upload" size={16} />
-              <span className="btn-label">Импорт JSON</span>
-            </button>
+            <>
+              {!samplesOpen && (
+                <button
+                  ref={samplesButtonRef}
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={onShowSamples}
+                  data-testid="show-samples"
+                  title="Открыть примеры процессов"
+                >
+                  К примерам
+                </button>
+              )}
+              <button type="button" className="btn btn-secondary" onClick={onImport} data-testid="new-import" aria-label="Импорт JSON" title="Импорт JSON">
+                <Icon name="upload" size={16} />
+                <span className="btn-label">Импорт JSON</span>
+              </button>
+            </>
           )}
           <ThemeControl />
         </div>
