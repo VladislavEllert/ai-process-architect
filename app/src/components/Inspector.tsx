@@ -166,7 +166,7 @@ export function AsIsInspector({
   const step = steps.find((s) => s.step_id === selectedStepId) ?? null;
   const totalCycle = steps.reduce((a, s) => a + s.processing_min + s.waiting_min, 0);
   return (
-    <InspectorShell label="Инспектор этапа" steps={steps} selectedStepId={selectedStepId} onSelect={onSelect} testId="inspector">
+    <InspectorShell label="Инспектор этапа" steps={steps} selectedStepId={selectedStepId} onSelect={onSelect} testId="inspector" scroll>
       {step ? (
         <div className="inspector-body">
           <StepDescription step={step} />

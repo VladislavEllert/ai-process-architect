@@ -76,6 +76,8 @@
 /* ─── Base ────────────────────────────────────────────────────────────────── */
 * { box-sizing: border-box; }
 html, body, #root { min-height: 100%; }
+/* Reserve the scrollbar lane: opening a block never shifts the page sideways. */
+html { scrollbar-gutter: stable; }
 body {
   margin: 0;
   background: var(--bg);
@@ -298,6 +300,10 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .analysis-grid { display: grid; grid-template-columns: minmax(0, 1fr) var(--side); gap: var(--gap); align-items: start; }
+/* The verdict sits above the list; the step panel starts on the list's top edge. */
+.analysis-grid > .page-head { grid-column: 1; }
+.analysis-grid > .analysis-col { grid-column: 1; }
+.analysis-grid > .inspector { grid-column: 2; grid-row: 2; }
 .analysis-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .analysis-main { overflow: hidden; }
 .decision-list { list-style: none; margin: 0; padding: 0; }
@@ -463,6 +469,7 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
 .empty-error { display: flex; flex-direction: column; gap: 8px; }
 .empty-error-heading { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--negative); }
 .empty-samples { display: flex; flex-direction: column; gap: 16px; }
+.empty-samples > .label { align-self: center; }
 .sample-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .sample-card {
   display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: 20px 24px; text-align: left;
@@ -495,15 +502,16 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
     position: sticky; top: calc(var(--header-h) + 16px);
     align-self: start;
     display: flex; flex-direction: column;
-    max-height: calc(100dvh - var(--header-h) - 32px);
+    /* 16px under the header + 64px page bottom padding: the panel stays pinned even at the very end of the page. */
+    max-height: calc(100dvh - var(--header-h) - 80px);
     overflow: hidden;
   }
   .inspector-scroll .inspector-head { flex: 0 0 auto; }
-  /* Next to the graph the row height comes from the canvas alone: the inspector
-     takes exactly that height and scrolls inside, so picking a step never resizes
-     the page and no frame is taller than its content needs. */
-  .workspace > .inspector-scroll { contain: size; align-self: stretch; }
-  .workspace .canvas-panel { min-height: 560px; }
+  /* One rule for the right panel on As-Is, Analysis and To-Be: as tall as its
+     content but never taller than the screen, pinned while the page scrolls,
+     longer content scrolls inside. The left column is at least as tall as the
+     panel can get, so picking a step or opening a block never resizes the page. */
+  .workspace .canvas-panel, .analysis-grid > .analysis-col { min-height: calc(100dvh - var(--header-h) - 80px); }
   .inspector-scroll .inspector-body {
     flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin;
     overscroll-behavior-y: contain;
@@ -512,6 +520,7 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
 @media (max-width: 1280px) {
   .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 24px; }
   .workspace, .analysis-grid, .goal-grid, .methodology-body { grid-template-columns: minmax(0, 1fr); }
+  .analysis-grid > .inspector { grid-column: 1; grid-row: auto; }
   .metric-grid > .metric:nth-child(3n + 1) { border-left: 0; }
   .level-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .goal-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
