@@ -161,12 +161,6 @@ export function ScenarioEditor({
           <span>Только вручную — автоматизация недоступна.</span>
         </div>
       )}
-      {humanReview && automated && (
-        <div className="note">
-          <Icon name="info" size={15} />
-          <span>Нужен контроль человека: кто и как подтверждает результат.</span>
-        </div>
-      )}
 
       <div className="field">
         <label htmlFor="tech-select">Технология</label>
@@ -248,7 +242,7 @@ export function ScenarioEditor({
 
       {(humanReview || draft.humanControl.trim() !== '') && (
         <div className="field">
-          <label htmlFor="human-control">
+          <label htmlFor="human-control" title="Нужен контроль человека: кто и как подтверждает результат">
             Контроль человека{humanReview && automated && <span className="req" aria-label="обязательно">*</span>}
           </label>
           <textarea

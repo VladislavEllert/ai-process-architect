@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import {
   Controls,
   MarkerType,
   ReactFlow,
+  useReactFlow,
   type Edge,
   type NodeTypes,
 } from '@xyflow/react';
@@ -14,14 +15,16 @@ import { StepNode, type StepFlowNode, type StepNodeData } from './StepNode';
 const nodeTypes = { step: StepNode } satisfies NodeTypes;
 
 // Node box in CSS px. The canvas is sized so the graph renders at 1:1 when it fits.
-export const NODE_WIDTH = 260;
-export const NODE_HEIGHT = 160;
+export const NODE_WIDTH = 240;
+export const NODE_HEIGHT = 148;
 const GAP_X = 56;
 const GAP_Y = 48;
 const PAD = 24;
 // One column (phones) reads as a vertical list, so it may grow taller before scaling.
 const MAX_HEIGHT = 1100;
 const MAX_HEIGHT_SINGLE_COLUMN = 2600;
+// On touch screens a swipe over the canvas must scroll the page, never pan the graph.
+const COARSE_POINTER = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
 
 type Side = 'top' | 'right' | 'bottom' | 'left';
 
@@ -62,6 +65,15 @@ export function chooseLayout(total: number, width: number): { perRow: number; he
     if (zoom >= best.zoom - 1e-6) best = { perRow, zoom, h };
   }
   return { perRow: best.perRow, height: Math.round(best.h * best.zoom + 2 * PAD), scaled: best.zoom < 1 };
+}
+
+/** fitView runs only on mount; refit when the canvas is resized (window, browser zoom). */
+function RefitOnResize({ width, height }: { width: number; height: number }) {
+  const { fitView } = useReactFlow();
+  useEffect(() => {
+    void fitView({ padding: PAD / Math.max(width, 1), maxZoom: 1 });
+  }, [fitView, width, height]);
+  return null;
 }
 
 interface StepGraphProps {
@@ -153,10 +165,12 @@ export function StepGraph({ process, mode, toBe, width, selectedStepId, onSelect
         elementsSelectable={false}
         edgesReconnectable={false}
         deleteKeyCode={null}
-        // The page scrolls over the canvas; zoom only by pinch or controls.
+        // The page scrolls over the canvas and Ctrl+wheel zooms the browser,
+        // not the graph; the graph zooms only with the controls.
         zoomOnScroll={false}
+        zoomOnPinch={false}
         preventScrolling={false}
-        panOnDrag={scaled}
+        panOnDrag={scaled && !COARSE_POINTER}
         zoomOnDoubleClick={false}
         fitView
         fitViewOptions={{ padding: PAD / Math.max(width, 1), maxZoom: 1 }}
@@ -165,7 +179,8 @@ export function StepGraph({ process, mode, toBe, width, selectedStepId, onSelect
         proOptions={{ hideAttribution: true }}
         className="step-graph"
       >
-        {scaled && <Controls showInteractive={false} position="bottom-left" />}
+        <RefitOnResize width={width} height={height} />
+        {scaled && !COARSE_POINTER && <Controls showInteractive={false} position="bottom-left" />}
       </ReactFlow>
     </div>
   );

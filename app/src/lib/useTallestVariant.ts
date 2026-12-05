@@ -26,7 +26,8 @@ export function useTallestVariant(
   useLayoutEffect(() => {
     const element = panelRef.current;
     if (!element) return;
-    const update = () => setWidth(Math.round(element.getBoundingClientRect().width));
+    // Layout px (offsetWidth), not getBoundingClientRect: the page is CSS-zoomed on wide screens.
+    const update = () => setWidth(element.offsetWidth);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(element);
@@ -49,7 +50,7 @@ export function useTallestVariant(
         for (const key of keys) {
           flushSync(() => root.render(renderRef.current(key)));
           const panel = host.firstElementChild;
-          if (panel) tallest = Math.max(tallest, panel.getBoundingClientRect().height);
+          if (panel instanceof HTMLElement) tallest = Math.max(tallest, panel.offsetHeight);
         }
       } finally {
         root.unmount();

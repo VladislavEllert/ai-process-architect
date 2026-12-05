@@ -2,7 +2,8 @@
    Palette: Radix Colors (slate + indigo; green/red/amber only for state).
    Spacing is an 8px scale; every page uses the same two-column grid
    (content + --side), so KPI columns, panels and the inspector share edges.
-   One font scale factor drives every size; the scale was approved by the team. */
+   One font scale factor drives every size. 1.19 makes 100% browser zoom look the way
+   the team tuned the UI at ~90% (it was 1.3225). */
 :root {
   --font: "Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -10,14 +11,14 @@
   --radius-sm: 8px;
   --gutter: 32px;
   --gap: 24px;
-  --side: 400px;
-  --font-scale: 1.3225;
+  --side: 368px;
+  --font-scale: 1.19;
   --header-h: 112px; /* 64px top bar + 48px tabs; wide layout only */
-  --fs-sm: calc(11.5px * var(--font-scale));  /* ~15.2px: labels, secondary text */
-  --fs-base: calc(13px * var(--font-scale));  /* ~17.2px: body */
-  --fs-md: calc(15px * var(--font-scale));    /* ~19.8px: titles */
-  --fs-lg: calc(19px * var(--font-scale));    /* ~25.1px: metric values */
-  --fs-xl: calc(24px * var(--font-scale));    /* ~31.7px: page headline */
+  --fs-sm: calc(11.5px * var(--font-scale));  /* ~13.7px: labels, secondary text */
+  --fs-base: calc(13px * var(--font-scale));  /* ~15.5px: body */
+  --fs-md: calc(15px * var(--font-scale));    /* ~17.9px: titles */
+  --fs-lg: calc(19px * var(--font-scale));    /* ~22.6px: metric values */
+  --fs-xl: calc(24px * var(--font-scale));    /* ~28.6px: page headline */
 }
 
 :root,
@@ -42,8 +43,10 @@
   --negative-soft: #feebec;
   --warning: #ab6400;
   --warning-soft: #fff6dc;
-  --graph-bg: #f9f9fb;
-  --graph-edge: #9a9ea8;
+  --graph-bg: #f8f9fd;
+  --graph-edge: #8da4ef;
+  --node-border: #c1d0ff;
+  --node-border-hover: #8da4ef;
   --shadow-pop: 0 12px 32px rgba(28, 32, 36, 0.12);
 }
 
@@ -69,11 +72,20 @@
   --warning: #ffca16;
   --warning-soft: rgba(255, 202, 22, 0.1);
   --graph-bg: #141517;
-  --graph-edge: #6c707a;
+  --graph-edge: #435db1;
+  --node-border: #2f3f7a;
+  --node-border-hover: #435db1;
   --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
 /* ─── Base ────────────────────────────────────────────────────────────────── */
+/* On desktop the whole page renders at 90%: at 100% browser zoom it looks the way the
+   team tuned it at 90%. Phones keep 1:1. Measure layout with offsetWidth/offsetHeight,
+   not getBoundingClientRect, when the value goes back into a style; viewport units
+   shrink with the zoom, so divide them by --zoom. */
+:root { --zoom: 1; }
+@media (min-width: 761px) { :root { --zoom: 0.9; } }
+html { zoom: var(--zoom); }
 * { box-sizing: border-box; }
 html, body, #root { min-height: 100%; }
 /* Reserve the scrollbar lane: opening a block never shifts the page sideways. */
@@ -126,7 +138,7 @@ button.brand:hover { color: var(--accent-text); }
 .tab:hover { color: var(--text); }
 .tab.is-active { color: var(--text); }
 .tab.is-active::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--text);
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent);
 }
 
 .app-main { padding-top: 32px; padding-bottom: 64px; }
@@ -169,7 +181,8 @@ input[type="text"], select, textarea {
   background: var(--surface); color: var(--text); outline: none;
   transition: border-color 0.12s, box-shadow 0.12s;
 }
-textarea { resize: vertical; line-height: 1.45; field-sizing: content; max-height: 144px; }
+/* Grows with its text up to three lines, then scrolls: a long note never stretches the panel. */
+textarea { resize: vertical; line-height: 1.45; field-sizing: content; max-height: calc(3lh + 16px); }
 select { appearance: none; padding-right: 36px; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2380838d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 12px center; }
@@ -234,15 +247,18 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 .react-flow__controls-button:hover { background: var(--hover); }
 .react-flow__controls-button svg { fill: currentColor; }
 .react-flow__attribution { display: none; }
+/* React Flow sets touch-action: none on the pane, which swallows the page scroll
+   on phones when a swipe starts on empty canvas. Touch never pans the graph. */
+.step-graph .react-flow__pane { touch-action: manipulation; }
 .graph-handle { opacity: 0; width: 4px; height: 4px; min-width: 0; min-height: 0; border: 0; }
 
 .step-node {
   display: flex; flex-direction: column; height: 100%; padding: 16px;
-  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  border: 1px solid var(--node-border); border-radius: var(--radius);
   background: var(--surface); color: var(--text); cursor: pointer;
   transition: border-color 0.12s, box-shadow 0.12s;
 }
-.step-node:hover { border-color: var(--text-3); }
+.step-node:hover { border-color: var(--node-border-hover); }
 .step-node.is-selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .node-name {
   font-size: var(--fs-base); font-weight: 600; line-height: 1.3;
@@ -374,7 +390,7 @@ input::placeholder, textarea::placeholder { color: var(--text-3); }
 .scenario-alert > summary svg { flex: 0 0 auto; }
 .scenario-alert .issue-list-wrap { margin-top: 16px; }
 
-.editor { display: flex; flex-direction: column; gap: 24px; }
+.editor { display: flex; flex-direction: column; gap: 16px; }
 .editor-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-left: -12px; }
 .time-editor { display: flex; flex-direction: column; gap: 8px; }
 .time-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
@@ -444,7 +460,7 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
 .goal-placeholder svg { margin-top: 4px; }
 
 /* ─── Empty state ─────────────────────────────────────────────────────────── */
-.empty-state { min-height: calc(100dvh - 64px - 32px - 64px); display: flex; align-items: center; }
+.empty-state { min-height: calc(100dvh / var(--zoom) - 64px - 32px - 64px); display: flex; align-items: center; }
 /* Full container width: edges line up with the logo and the theme button. */
 .empty-card { width: 100%; max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px; }
 .empty-heading { text-align: center; }
@@ -501,7 +517,7 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
     align-self: start;
     display: flex; flex-direction: column;
     /* 16px under the header + 64px page bottom padding: the panel stays pinned even at the very end of the page. */
-    max-height: calc(100dvh - var(--header-h) - 80px);
+    max-height: calc(100dvh / var(--zoom) - var(--header-h) - 80px);
     overflow: hidden;
   }
   .inspector-scroll .inspector-head { flex: 0 0 auto; }

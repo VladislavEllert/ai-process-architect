@@ -305,15 +305,15 @@ test('произвольные валидные ID не склеивают дв�
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('inspector-step-name')).toHaveText('Этап 5');
 });
-test('масштаб шрифта +15% ещё раз действует на оболочку, KPI и узлы', async ({ page }) => {
+test('масштаб шрифта ×1,19 действует на оболочку, KPI и узлы', async ({ page }) => {
   await page.goto('/');
   await load(page);
   const measure = (selector: string) => page.locator(selector).first().evaluate(
     (element) => Number.parseFloat(getComputedStyle(element).fontSize),
   );
-  expect(await measure('body')).toBeCloseTo(13 * 1.15 * 1.15, 1);
-  expect(await measure('.metric-value')).toBeCloseTo(19 * 1.15 * 1.15, 1);
-  expect(await measure('.node-name')).toBeCloseTo(13 * 1.15 * 1.15, 1);
+  expect(await measure('body')).toBeCloseTo(13 * 1.19, 1);
+  expect(await measure('.metric-value')).toBeCloseTo(19 * 1.19, 1);
+  expect(await measure('.node-name')).toBeCloseTo(13 * 1.19, 1);
 });
 test('ошибка ввода показывается у поля: без баннера, путей и кодов', async ({ page }) => {
   await page.goto('/');
@@ -997,4 +997,55 @@ test('на экране примеров ошибка процесса пока�
   await expect(page.getByTestId('process-import-error')).toHaveCount(0);
   await expect(page.getByTestId('import-error')).toHaveCount(1);
   await expect(page.getByTestId('import-error')).toContainText(/JSON|строк/i);
+});
+
+test.describe('сенсорный экран', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('свайп по пустому месту схемы прокручивает страницу', async ({ page }) => {
+    await page.goto('/');
+    await load(page);
+    const canvas = page.getByTestId('graph-canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    // Start at the left edge of the canvas, beside the nodes: the empty pane.
+    const x = box.x + 6;
+    const y = Math.min(box.y + box.height / 2, 700);
+    await expect.poll(() => page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.className ?? '', [x, y]))
+      .toContain('react-flow__pane');
+    const before = await page.evaluate(() => window.scrollY);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 10; i += 1) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - i * 20 }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 100);
+  });
+});
+
+test('Ctrl+колесо не зумит схему, а после изменения ширины она снова по центру холста', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  const viewport = page.locator('.react-flow__viewport');
+  const transform = () => viewport.evaluate((element) => getComputedStyle(element).transform);
+  const before = await transform();
+  const box = (await page.getByTestId('graph-canvas').boundingBox())!;
+  await page.mouse.move(box.x + 8, box.y + box.height / 2);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -400);
+  await page.keyboard.up('Control');
+  await page.waitForTimeout(200);
+  expect(await transform()).toBe(before);
+
+  // Same nodes-per-row at both widths, so React Flow is not remounted and must refit on its own.
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const centered = async () => {
+    const canvas = (await page.getByTestId('graph-canvas').boundingBox())!;
+    const xs = await page.locator('.step-node').evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
+    const left = Math.min(...xs.map((r) => r.left)) - canvas.x;
+    const right = canvas.x + canvas.width - Math.max(...xs.map((r) => r.right));
+    return left >= 0 && right >= 0 && Math.abs(left - right) <= 2;
+  };
+  await expect.poll(centered).toBe(true);
 });
