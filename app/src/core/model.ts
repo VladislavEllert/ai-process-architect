@@ -303,6 +303,7 @@ export type ResolveContext = (process: ProcessSnapshot, scenario?: Scenario) => 
 /** Чистая функция; вызывать только для сценария без ошибок validateScenario. */
 export type ApplyScenario = (process: ProcessSnapshot, scenario: Scenario) => ToBe;
 export type ComputeKpi = (steps: readonly Pick<Step, 'processing_min' | 'waiting_min'>[], context: Context) => Metrics;
+/** Как и ApplyScenario — только для сценария без ошибок validateScenario. */
 export type CompareKpi = (process: ProcessSnapshot, scenario: Scenario) => Comparison;
 /** Запускается один раз на снимке As-Is; контекст и правки To-Be на вердикты не влияют. */
 export type Analyze = (process: ProcessSnapshot) => Analysis;

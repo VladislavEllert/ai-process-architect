@@ -22,7 +22,16 @@ function valueAt(data: unknown, pointer: string): unknown {
   return cur;
 }
 
-const show = (v: unknown): string => (typeof v === 'string' ? `«${v}»` : JSON.stringify(v));
+const show = (v: unknown): string =>
+  typeof v === 'string' ? `«${v}»` : typeof v === 'number' && !Number.isFinite(v) ? 'не число' : v === undefined ? 'пусто' : JSON.stringify(v);
+
+/** «поле «x»», «элемент 2» или «содержимое» для корня. */
+const subject = (pointer: string): string => {
+  const last = pointer.split('/').pop() ?? '';
+  if (last === '') return 'содержимое';
+  if (/^\d+$/.test(last)) return `элемент ${Number(last) + 1}`;
+  return `поле «${last}»`;
+};
 
 /** «Этап 2 „Проверка документов“ (s2)» или «Изменение 1 (этап s2)». */
 export function locate(data: unknown, pointer: string): { where: string; step_id?: string } {
@@ -54,7 +63,7 @@ function describe(e: SchemaError, data: unknown): string | null {
     case 'additionalProperties':
       return `лишнее поле «${String(p.additionalProperty)}»: в схеме его нет`;
     case 'type':
-      return `поле «${field}» = ${show(value)}: должно быть ${TYPE_RU[String(p.type)] ?? String(p.type)}`;
+      return `${subject(e.instancePath)} = ${show(value)}: должно быть ${TYPE_RU[String(p.type)] ?? String(p.type)}`;
     case 'minimum':
       if (TIME_FIELDS.has(field) && p.limit === 0) {
         return `поле «${field}» = ${show(value)}: время и множитель не могут быть отрицательными`;
@@ -88,6 +97,8 @@ export function schemaIssues(errors: readonly SchemaError[] | null | undefined, 
   for (const e of errors ?? []) {
     const text = describe(e, data);
     if (text === null) continue;
+    // Условные обязательные допущения (`then`) сообщаются отдельным понятным текстом.
+    if (e.keyword === 'required' && e.schemaPath.includes('/then/')) continue;
     const { where, step_id } = locate(data, e.instancePath);
     const path =
       e.keyword === 'required'
