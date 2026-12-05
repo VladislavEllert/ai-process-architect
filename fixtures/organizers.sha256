@@ -1,0 +1,16 @@
+# Контрольные суммы исходных материалов организаторов (sha256sum -c совместимый формат).
+# Файлы в fixtures/Test data/ и docs/source/ доступны только для чтения.
+# Манифест пересоздаётся только при публикации организаторами нового проверенного пакета.
+2e3e25cc759e0394a0ef7440cbb30c6610e3e43ea5d2b679388581f1c80b0e5e  docs/source/Альфа Банк HIH Участникам.pdf
+6121cb620d083497a7f02593910509e48f5e8210d00f3d053b164d8db3061bb1  fixtures/Test data/CALCULATION_RULES.md
+d05d5cbf1c4cee76d424b40869e3c5c3a8d365ea684bf5a6f5897113ba120021  fixtures/Test data/FIELD_GUIDE.md
+bb4961de78678110ba1d043664a0317bc7c2886f8bc3bb2840d5261bd76090f4  fixtures/Test data/README.md
+99358406ea68f41ce89072c6badff2b7d752f138da528fe85c71bd1f92dc6a01  fixtures/Test data/TESTS_PUBLIC.md
+8a410a1558c6b546b0187a3209e46b58cf94dff1bb2d507b787d855bf448ed27  fixtures/Test data/TO_BE_RULES.md
+db7158679cabf534ed6000d436510f2e786ba4f3b200bfa24d1df4bbd63b2678  fixtures/Test data/process.schema.json
+13221f9a1d42a7b600cff60b6551841f9553bcdabfbb013c28f0099a04c041db  fixtures/Test data/processes/P001.json
+937b5f3bdb13a908af76c7e925c5b79bbe4d01a298978d5990c52ae8ce56535b  fixtures/Test data/processes/P002.json
+d9a777beb32cffd325b63e14f3c608b77eb44871d9879a8af7edf3aa4feeb16f  fixtures/Test data/processes/P003.json
+da305e4fbd5656a029dba22a83e6e55de1638711ccc4e31ab4106ef7789d9f26  fixtures/Test data/scenario_P001_to_be.json
+755acb844104002b3c0f6dfce75a1268c9e07124d156825e5c229ff7ae48dcc7  fixtures/Test data/tests/expected_public_metrics.json
+04b7670a3625c01f8082686e8c663ee27a064057199e12a0574290947073f018  fixtures/Test data/to_be.schema.json
