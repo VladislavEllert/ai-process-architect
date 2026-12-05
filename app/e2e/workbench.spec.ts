@@ -125,14 +125,14 @@ test('некорректный процесс и сценарии не подм�
   await closeNotice(page);
   const input = page.getByTestId('scenario-file-input');
   await input.setInputFiles(file('foreign.json', scenario('OTHER')));
-  await expect(page.getByTestId('scenario-alert')).toContainText('/process_id');
+  await expect(page.getByTestId('scenario-alert')).toContainText('process_id');
   await compare(page, '133 мин', '342 000,00 ₽');
   await input.setInputFiles(file('unsafe.json', scenario('MUSEUM-LOAN-01', [
     { step_id: 'release', technology: 'rpa', rationale: 'Проверка запрета.' },
     { step_id: 'condition', technology: 'ocr_llm_human_review', rationale: 'Нет ручной проверки.' },
   ])));
   await expect(page.getByTestId('scenario-alert')).toContainText('manual_only');
-  await expect(page.getByTestId('scenario-alert')).toContainText('/human_control');
+  await expect(page.getByTestId('scenario-alert')).toContainText(/Правка \d+ → human_control/);
   await compare(page, '133 мин', '342 000,00 ₽');
   await closeNotice(page);
   await step(page, 'condition').click();
@@ -775,43 +775,48 @@ test('позднее чтение процесса спрашивает по а�
   await compare(page, '133 мин', '342 000,00 ₽');
 });
 
-test('правая панель To-Be показывает редактор целиком, вровень со схемой', async ({ page }) => {
+test('правая панель To-Be вровень со схемой, без прокрутки и ползунков в полях', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 720 });
   await page.goto('/');
   await load(page);
-  await tab(page, 'to-be');
-  await step(page, 'release').click();
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-apply').click();
+  await closeNotice(page);
+  await step(page, 'request').click();
 
   const inspector = page.getByTestId('inspector');
   const body = inspector.locator('.inspector-body');
-  await expect(inspector.getByRole('heading', { name: 'Согласование выдачи' })).toBeVisible();
-  // No inner scroll: the whole editor is in the panel and the page scrolls as usual.
-  expect(await body.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+  await expect(inspector.getByRole('heading', { name: 'Регистрация запроса' })).toBeVisible();
   const panel = (await inspector.boundingBox())!;
   const canvas = (await page.locator('.canvas-panel').boundingBox())!;
   expect(panel.y).toBeCloseTo(canvas.y, 0);
   expect(panel.y + panel.height).toBeCloseTo(canvas.y + canvas.height, 0);
 
-  await body.hover();
-  const scrollY = await page.evaluate(() => window.scrollY);
-  await page.mouse.wheel(0, 300);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollY);
+  // Fields grow with their text: no scrollbar inside a field, only the panel scrolls.
+  const fields = body.locator('textarea');
+  expect(await fields.count()).toBeGreaterThan(0);
+  expect(await fields.evaluateAll((els) => els.every((el) => el.scrollHeight <= el.clientHeight + 1))).toBe(true);
+  expect(await fields.evaluateAll((els) => els.every((el) => getComputedStyle(el).resize === 'none'))).toBe(true);
+  // No inner scroll: the panel is sized to its tallest step, the whole editor is visible.
+  expect(await body.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
 
   // The last control is reachable and Tab can leave the panel (no focus trap).
   const apply = body.getByTestId('apply-step');
+  await apply.scrollIntoViewIfNeeded();
+  await expect(apply).toBeInViewport();
   await apply.focus();
   await expect(apply).toBeFocused();
   await page.keyboard.press('Tab');
   expect(await page.evaluate(() => Boolean(document.activeElement?.closest('[data-testid="inspector"]')))).toBe(false);
 });
 
-test('переключение этапов не двигает схему: панель заранее под самый длинный этап', async ({ page }) => {
+test('переключение этапов не двигает схему и не меняет высоту панели', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await load(page);
   for (const name of ['as-is', 'to-be'] as const) {
     await tab(page, name);
-    // The panel is sized once, right after the tab opens.
+    // The panel is sized once to its tallest step, right after the tab opens.
     await expect(page.getByTestId('inspector')).toHaveAttribute('style', /min-height/);
     const tops = new Set<number>();
     const heights = new Set<number>();
@@ -1048,4 +1053,33 @@ test('Ctrl+колесо не зумит схему, а после изменен
     return left >= 0 && right >= 0 && Math.abs(left - right) <= 2;
   };
   await expect.poll(centered).toBe(true);
+});
+
+test('стрелки упираются в границу узла и на поворотах схемы', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1010 });
+  await page.goto('/');
+  await page.getByText('Подготовка ежемесячного').first().click();
+  await expect(page.locator('.react-flow__edge')).toHaveCount(4);
+  const gaps = await page.evaluate(() => {
+    const nodes = new Map<string, { x: number; y: number; w: number; h: number }>();
+    for (const el of document.querySelectorAll<HTMLElement>('.react-flow__node')) {
+      const m = new DOMMatrix(getComputedStyle(el).transform);
+      nodes.set(el.dataset.id!, { x: m.e, y: m.f, w: el.offsetWidth, h: el.offsetHeight });
+    }
+    return [...document.querySelectorAll('.react-flow__edge')].map((edge) => {
+      const path = edge.querySelector<SVGPathElement>('path.react-flow__edge-path')!;
+      const end = path.getPointAtLength(path.getTotalLength());
+      const id = edge.getAttribute('data-id')!; // edge-<sourceIndex>-<n>
+      const sourceIndex = Number(id.split('-')[1]);
+      const target = nodes.get(`n${sourceIndex + 1}`)!;
+      // Distance from the arrow tip to the target node's border.
+      const dx = Math.max(target.x - end.x, 0, end.x - (target.x + target.w));
+      const dy = Math.max(target.y - end.y, 0, end.y - (target.y + target.h));
+      const inside = dx === 0 && dy === 0
+        ? Math.min(end.x - target.x, target.x + target.w - end.x, end.y - target.y, target.y + target.h - end.y)
+        : 0;
+      return Math.round(Math.max(dx, dy, inside));
+    });
+  });
+  expect(gaps.every((gap) => gap <= 1), `зазоры: ${gaps.join(', ')}`).toBe(true);
 });

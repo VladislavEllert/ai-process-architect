@@ -73,10 +73,11 @@ export function EmptyState({
         </div>
 
         {importIssues.length > 0 && (
-          <div className="empty-error" data-testid="import-error">
+          <div className={hasErrors ? 'empty-error' : 'empty-error is-warning'} data-testid="import-error">
             <div className="empty-error-heading">
               <Icon name="alert" size={16} />
-              <span>{hasErrors ? 'Файл не загружен' : 'Замечания к файлу'}{sourceName ? ` · ${sourceName}` : ''}</span>
+              <span>{hasErrors ? 'Файл не загружен' : 'Замечания к файлу'}</span>
+              {sourceName && <span className="empty-error-file" title={sourceName}>{sourceName}</span>}
             </div>
             <IssueList issues={importIssues} dense showWhere />
           </div>

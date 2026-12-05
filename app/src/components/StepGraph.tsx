@@ -1,10 +1,15 @@
 import { useEffect, useMemo } from 'react';
 import {
+  BaseEdge,
   Controls,
   MarkerType,
+  Position,
   ReactFlow,
+  getSmoothStepPath,
   useReactFlow,
   type Edge,
+  type EdgeProps,
+  type EdgeTypes,
   type NodeTypes,
 } from '@xyflow/react';
 import type { ProcessSnapshot, ToBe } from '../core/model';
@@ -13,6 +18,39 @@ import type { Analysis } from '../core/model';
 import { StepNode, type StepFlowNode, type StepNodeData } from './StepNode';
 
 const nodeTypes = { step: StepNode } satisfies NodeTypes;
+
+const POSITION: Record<Side, Position> = { top: Position.Top, right: Position.Right, bottom: Position.Bottom, left: Position.Left };
+
+type EndPoint = { x: number; y: number; side: Side };
+type LayoutEdge = Edge<{ from: EndPoint; to: EndPoint }, 'layout'>;
+
+/** Midpoint of a node side in flow coordinates. */
+function sidePoint(x: number, y: number, side: Side): EndPoint {
+  if (side === 'top') return { x: x + NODE_WIDTH / 2, y, side };
+  if (side === 'bottom') return { x: x + NODE_WIDTH / 2, y: y + NODE_HEIGHT, side };
+  if (side === 'left') return { x, y: y + NODE_HEIGHT / 2, side };
+  return { x: x + NODE_WIDTH, y: y + NODE_HEIGHT / 2, side };
+}
+
+/**
+ * Edge drawn between ends computed from the layout, not from measured handles: the page is
+ * CSS-zoomed on wide screens and React Flow's handle measurement would be off by that factor.
+ */
+function LayoutEdgePath({ data, markerEnd, style }: EdgeProps<LayoutEdge>) {
+  if (!data) return null;
+  const [path] = getSmoothStepPath({
+    sourceX: data.from.x,
+    sourceY: data.from.y,
+    sourcePosition: POSITION[data.from.side],
+    targetX: data.to.x,
+    targetY: data.to.y,
+    targetPosition: POSITION[data.to.side],
+    borderRadius: 10,
+  });
+  return <BaseEdge path={path} markerEnd={markerEnd} style={style} />;
+}
+
+const edgeTypes = { layout: LayoutEdgePath } satisfies EdgeTypes;
 
 // Node box in CSS px. The canvas is sized so the graph renders at 1:1 when it fits.
 export const NODE_WIDTH = 240;
@@ -128,27 +166,33 @@ export function StepGraph({ process, mode, toBe, width, selectedStepId, onSelect
     [steps, mode, selectedStepId, waitIds, onSelect, perRow],
   );
 
-  const edges: Edge[] = useMemo(() => {
+  const edges: LayoutEdge[] = useMemo(() => {
     const indexByStepId = new Map(steps.map((step, index) => [step.step_id, index]));
+    const at = (index: number) => layoutFor(index, steps.length, perRow);
     return steps.flatMap((step, sourceIndex) =>
       step.next_steps.flatMap((target, edgeIndex) => {
         const targetIndex = indexByStepId.get(target);
         if (targetIndex === undefined) return [];
+        const fromNode = at(sourceIndex);
+        const toNode = at(targetIndex);
         return [{
           // Position-based IDs are collision-free even when step IDs contain "->".
           id: `edge-${sourceIndex}-${edgeIndex}`,
           source: `n${sourceIndex}`,
           target: `n${targetIndex}`,
-          type: 'smoothstep',
+          type: 'layout' as const,
+          data: {
+            from: sidePoint(fromNode.x, fromNode.y, fromNode.source ?? 'right'),
+            to: sidePoint(toNode.x, toNode.y, toNode.target ?? 'left'),
+          },
           selectable: false,
           focusable: false,
-          pathOptions: { borderRadius: 10 },
           style: { stroke: 'var(--graph-edge)', strokeWidth: 1.5 },
           markerEnd: { type: MarkerType.ArrowClosed, color: 'var(--graph-edge)', width: 16, height: 16 },
         }];
       }),
     );
-  }, [steps]);
+  }, [steps, perRow]);
 
   return (
     <div style={{ height }}>
@@ -157,6 +201,7 @@ export function StepGraph({ process, mode, toBe, width, selectedStepId, onSelect
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onNodeClick={(_, node) => onSelect((node.data as StepNodeData).step.step_id)}
         nodesDraggable={false}
         nodesConnectable={false}

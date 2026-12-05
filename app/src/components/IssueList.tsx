@@ -37,7 +37,8 @@ function IssueRow({ issue, showWhere }: { issue: Issue; showWhere: boolean }) {
       <span className="issue-dot" role="img" aria-label={kind} />
       <span className="issue-body">
         <span className="issue-message">{issue.message}</span>
-        {showWhere && <span className="issue-meta">{issueWhere(issue)}</span>}
+        {/* "Файл" alone says nothing: show the place only when it is a line or a field. */}
+        {showWhere && issueWhere(issue) !== 'Файл' && <span className="issue-meta">{issueWhere(issue)}</span>}
       </span>
     </li>
   );

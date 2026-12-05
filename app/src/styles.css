@@ -181,8 +181,9 @@ input[type="text"], select, textarea {
   background: var(--surface); color: var(--text); outline: none;
   transition: border-color 0.12s, box-shadow 0.12s;
 }
-/* Grows with its text up to three lines, then scrolls: a long note never stretches the panel. */
-textarea { resize: vertical; line-height: 1.45; field-sizing: content; max-height: calc(3lh + 16px); }
+/* Grows with its text; the panel around it scrolls, the field never does. */
+textarea { resize: none; line-height: 1.45; field-sizing: content; }
+@supports (field-sizing: content) { textarea { overflow: hidden; } }
 select { appearance: none; padding-right: 36px; cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2380838d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 12px center; }
@@ -480,8 +481,21 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
 .dropzone.is-drag { border-color: var(--accent); background: var(--accent-soft); }
 .dropzone-copy { color: var(--text-2); }
 .dropzone-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); }
-.empty-error { display: flex; flex-direction: column; gap: 8px; }
-.empty-error-heading { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--negative); }
+.empty-error {
+  display: flex; flex-direction: column; gap: 8px; padding: 16px 20px;
+  border: 1px solid color-mix(in srgb, var(--negative) 30%, transparent); border-radius: var(--radius);
+  background: var(--negative-soft);
+}
+.empty-error.is-warning { border-color: color-mix(in srgb, var(--warning) 30%, transparent); background: var(--warning-soft); }
+.empty-error-heading { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; color: var(--text); }
+.empty-error-heading svg { flex: 0 0 auto; color: var(--negative); }
+.empty-error.is-warning .empty-error-heading svg { color: var(--warning); }
+.empty-error-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-weight: 400; }
+.empty-error-file::before { content: "·"; margin-right: 8px; }
+/* Inside the card the list lines up with the heading text, past the icon. */
+.empty-error .issue-list { padding-left: 24px; }
+.empty-error .issue-dot { display: none; }
+.empty-error .issue { color: var(--text); }
 .empty-samples { display: flex; flex-direction: column; gap: 16px; }
 .empty-samples > .label { align-self: center; }
 .sample-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
@@ -522,8 +536,8 @@ input[aria-invalid="true"]:focus, select[aria-invalid="true"]:focus, textarea[ar
   }
   .inspector-scroll .inspector-head { flex: 0 0 auto; }
   /* Analysis: the step panel spans from the verdict card to the bottom of the list
-     and scrolls inside (it holds long disclosures). As-Is and To-Be have no inner
-     scroll: graph and panel grow together to the taller of the two. */
+     and scrolls inside. As-Is and To-Be have no inner scroll: the panel is sized to
+     its tallest step and the graph matches it. */
   .analysis-grid > .inspector-scroll { contain: size; align-self: stretch; }
   .workspace .canvas-panel, .analysis-grid > .analysis-col { min-height: 480px; }
   .inspector-scroll .inspector-body {
