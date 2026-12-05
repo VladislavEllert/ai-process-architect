@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Process Architect</title>
+<style>
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-display: block;
+  src: url(fonts/inter-latin-wght-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2190-2199, U+2212, U+2215; }
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-display: block;
+  src: url(fonts/inter-cyrillic-wght-normal.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+
+:root {
+  --ink: #1C2024; --muted: #60646C; --paper: #FCFCFD; --gray: #F3F4F7;
+  --blue: #3E63DD; --blue-soft: #E6EDFE; --on-blue: #D3DEFC;
+  --green: #218358; --amber: #AB6400;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0E1013; overflow: hidden; }
+body { font-family: 'Inter', Arial, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p { margin: 0; }
+
+/* Сцена 1920×1080, масштабируется под окно */
+.deck { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.slide { position: absolute; inset: 0; padding: 128px; background: var(--paper); overflow: hidden;
+  opacity: 0; visibility: hidden; transition: opacity 350ms ease, visibility 0s linear 350ms; }
+.slide.active { opacity: 1; visibility: visible; transition: opacity 350ms ease; }
+.s-blue { background: var(--blue); color: #fff; }
+.s-dark { background: var(--ink); color: #fff; }
+.s-gray { background: var(--gray); }
+
+h1 { font-size: 160px; font-weight: 900; letter-spacing: -6px; line-height: .95; }
+h2 { font-size: 104px; font-weight: 900; letter-spacing: -4px; line-height: 1; }
+h3 { font-size: 44px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; }
+p { font-size: 32px; line-height: 1.3; }
+.lead { font-size: 44px; font-weight: 500; line-height: 1.2; }
+.muted { color: var(--muted); }
+.s-blue .muted { color: var(--on-blue); }
+.s-dark .muted { color: #B0B4BA; }
+.small { font-size: 26px; }
+
+.pill { display: inline-block; font-size: 30px; font-weight: 700; padding: 14px 30px; border-radius: 999px; background: var(--ink); color: #fff; }
+.pill-blue { background: var(--blue); }
+.pill-light { background: #fff; color: var(--blue); }
+.pills { display: flex; gap: 20px; flex-wrap: wrap; }
+
+.pn { position: absolute; right: 128px; bottom: 64px; font-size: 26px; font-weight: 600; color: var(--muted); }
+.s-blue .pn, .s-dark .pn { color: var(--on-blue); }
+
+/* Место под скриншот: положите файл в screens/ с этим именем – он встанет сам */
+.shot { position: relative; display: flex; align-items: center; justify-content: center; text-align: center;
+  border: 3px dashed #A9B9F0; border-radius: 28px; background: var(--blue-soft); padding: 32px; overflow: hidden; }
+.shot p { font-size: 26px; font-weight: 600; color: var(--blue); }
+.shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #fff; }
+.shot.photo img { object-fit: cover; }
+.shot.has-img { border: 0; box-shadow: 0 24px 64px rgba(28, 32, 36, .18); }
+.s-blue .shot { background: #5A7AE4; border-color: #C5D3FA; }
+.s-blue .shot p { color: #fff; }
+.s-dark .shot { background: #2B3038; border-color: #5B6270; }
+.s-dark .shot p { color: var(--on-blue); }
+
+.qr { display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 48px; border-radius: 40px; background: #fff; }
+.qr .shot { width: 440px; height: 440px; border-radius: 16px; background: #fff; }
+.qr .shot p { color: var(--blue); }
+.qr .shot.has-img { box-shadow: none; }
+.qr .cap { font-size: 36px; font-weight: 800; color: var(--ink); }
+
+.card { background: #fff; border-radius: 32px; padding: 44px; }
+.card-gray { background: var(--gray); }
+.dot { width: 88px; height: 88px; border-radius: 50%; background: var(--blue); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; flex: none; }
+.dot-dark { background: var(--ink); }
+.dot svg { width: 44px; height: 44px; }
+.bar { border-left: 8px solid var(--blue); padding-left: 32px; }
+.big { font-size: 180px; font-weight: 900; letter-spacing: -8px; line-height: .9; }
+.big-m { font-size: 132px; font-weight: 900; letter-spacing: -5px; line-height: .9; }
+.arrow { flex: none; display: flex; align-items: center; justify-content: center; }
+.arrow svg { width: 72px; height: 32px; }
+.row { display: flex; gap: 36px; align-items: center; }
+
+/* Появление элементов при показе слайда */
+.in { opacity: 0; transform: translateY(28px); }
+.slide.active .in { animation: rise 600ms cubic-bezier(.2, .7, .2, 1) forwards; animation-delay: calc(var(--i, 0) * 120ms + 150ms); }
+@keyframes rise { to { opacity: 1; transform: none; } }
+
+.hint { position: fixed; left: 16px; bottom: 12px; font: 13px/1 Arial, sans-serif; color: #6b7280; }
+
+/* PDF: все слайды подряд, без анимации */
+@media print {
+  @page { size: 1920px 1080px; margin: 0; }
+  html, body { overflow: visible; height: auto; background: none; }
+  .deck { position: static; transform: none !important; width: 1920px; height: auto; }
+  .slide { position: relative; width: 1920px; height: 1080px; opacity: 1; visibility: visible; transition: none; break-after: page; }
+  .in { opacity: 1; transform: none; animation: none !important; }
+  .hint { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+
+<!-- 1. Обложка -->
+<section class="slide s-blue">
+  <div style="display:flex; justify-content:space-between; align-items:center; height:824px;">
+    <div style="display:flex; flex-direction:column; gap:56px; width:1000px;">
+      <p class="in" style="font-size:34px; font-weight:600; letter-spacing:0.5px; color:var(--on-blue);">Hack iN Home 2026 <span style="color:#fff; opacity:.5;">|</span> Кейс Альфа-Банка</p>
+      <h1 class="in" style="--i:1;">AI Process<br>Architect</h1>
+      <p class="lead in" style="--i:2; width:900px;">Находит, что улучшить в бизнес-процессе, и считает эффект по формулам кейса</p>
+    </div>
+    <div class="qr in" style="--i:3;">
+      <div class="shot" data-img="screens/qr.png"><p>QR-код<br>alfahackaton.website<br>.yandexcloud.net</p></div>
+      <p class="cap">Попробуйте прототип</p>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Команда -->
+<section class="slide">
+  <h2 class="in">Команда</h2>
+  <div style="display:grid; grid-template-columns:repeat(5, 1fr); gap:40px; margin-top:96px;">
+    <div class="in" style="--i:1; display:flex; flex-direction:column; gap:20px;">
+      <div class="shot photo" style="height:400px;" data-img="screens/team-vlad.jpg"><p>Фото</p></div>
+      <h3>Владислав<br>Эллерт</h3><p class="pill pill-blue" style="align-self:flex-start; font-size:26px;">Капитан</p>
+    </div>
+    <div class="in" style="--i:2; display:flex; flex-direction:column; gap:20px;">
+      <div class="shot photo" style="height:400px;" data-img="screens/team-rita.jpg"><p>Фото</p></div>
+      <h3>Маргарита<br>Бокач</h3><p class="pill" style="align-self:flex-start; font-size:26px;">Дизайн и питч</p>
+    </div>
+    <div class="in" style="--i:3; display:flex; flex-direction:column; gap:20px;">
+      <div class="shot photo" style="height:400px;" data-img="screens/team-sonya.jpg"><p>Фото</p></div>
+      <h3>София<br>Бабикова</h3><p class="pill" style="align-self:flex-start; font-size:26px;">Алгоритмы</p>
+    </div>
+    <div class="in" style="--i:4; display:flex; flex-direction:column; gap:20px;">
+      <div class="shot photo" style="height:400px;" data-img="screens/team-andrey.jpg"><p>Фото</p></div>
+      <h3>Андрей<br>Колохматов</h3><p class="pill" style="align-self:flex-start; font-size:26px;">Разработка</p>
+    </div>
+    <div class="in" style="--i:5; display:flex; flex-direction:column; gap:20px;">
+      <div class="shot photo" style="height:400px;" data-img="screens/team-vanya.jpg"><p>Фото</p></div>
+      <h3>Иван<br>Рябченко</h3><p class="pill" style="align-self:flex-start; font-size:26px;">Деплой</p>
+    </div>
+  </div>
+  <p class="pn"></p>
+</section>
+
+<!-- 3. Задача -->
+<section class="slide" style="padding:0;">
+  <div style="display:flex; height:1080px;">
+    <div style="width:1240px; padding:128px; display:flex; flex-direction:column; justify-content:center; gap:56px;">
+      <h2 class="in">Что улучшить<br>в процессе</h2>
+      <p class="lead muted in" style="--i:1;">Загружаем процесс в JSON – система строит As-Is, находит узкие места и предлагает To-Be</p>
+    </div>
+    <div style="width:680px; background:var(--blue); color:#fff; padding:128px 96px; display:flex; flex-direction:column; justify-content:center; gap:48px;">
+      <div class="in" style="--i:2; display:flex; flex-direction:column; gap:12px;"><p style="font-size:28px; font-weight:600; color:var(--on-blue);">Заказчик</p><h3 style="font-size:64px;">Альфа-Банк</h3></div>
+      <div style="height:3px; background:#fff;"></div>
+      <div class="in" style="--i:3; display:flex; flex-direction:column; gap:12px;"><p style="font-size:28px; font-weight:600; color:var(--on-blue);">Пользователь</p><h3 style="font-size:64px;">Бизнес-<br>аналитик</h3></div>
+    </div>
+  </div>
+  <p class="pn" style="color:var(--on-blue);"></p>
+</section>
+
+<!-- Путь пользователя: User Story Map аналитика -->
+<section class="slide">
+  <h2 class="in">Путь пользователя</h2>
+  <div style="display:grid; grid-template-columns:repeat(5, 1fr); gap:28px; margin-top:56px;">
+    <div class="in" style="--i:2; display:flex; flex-direction:column; gap:16px;">
+      <p style="font-size:36px; font-weight:800; color:var(--muted);">01</p>
+      <div style="background:var(--blue); color:#fff; border-radius:24px; padding:24px 28px; height:124px; display:flex; align-items:center;"><h3 style="font-size:36px;">Загрузить процесс</h3></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Загрузить свой JSON</p></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Открыть пример</p></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Узнать об ошибке, если она есть</p></div>
+    </div>
+    <div class="in" style="--i:3; display:flex; flex-direction:column; gap:16px;">
+      <p style="font-size:36px; font-weight:800; color:var(--muted);">02</p>
+      <div style="background:var(--blue); color:#fff; border-radius:24px; padding:24px 28px; height:124px; display:flex; align-items:center;"><h3 style="font-size:36px;">Увидеть <span style="white-space:nowrap;">As-Is</span></h3></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Посмотреть схему процесса</p></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Увидеть KPI</p></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Найти долгие ожидания</p></div>
+    </div>
+    <div class="in" style="--i:4; display:flex; flex-direction:column; gap:16px;">
+      <p style="font-size:36px; font-weight:800; color:var(--muted);">03</p>
+      <div style="background:var(--blue); color:#fff; border-radius:24px; padding:24px 28px; height:124px; display:flex; align-items:center;"><h3 style="font-size:36px;">Понять анализ</h3></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Получить рекомендации</p></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Узнать причину решения по этапу</p></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Увидеть, где менять не нужно</p></div>
+    </div>
+    <div class="in" style="--i:5; display:flex; flex-direction:column; gap:16px;">
+      <p style="font-size:36px; font-weight:800; color:var(--muted);">04</p>
+      <div style="background:var(--blue); color:#fff; border-radius:24px; padding:24px 28px; height:124px; display:flex; align-items:center;"><h3 style="font-size:36px;">Построить <span style="white-space:nowrap;">To-Be</span></h3></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Применить рекомендации</p></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Изменить параметр с допущением</p></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Изменить объём и ставку</p></div>
+    </div>
+    <div class="in" style="--i:6; display:flex; flex-direction:column; gap:16px;">
+      <p style="font-size:36px; font-weight:800; color:var(--muted);">05</p>
+      <div style="background:var(--blue); color:#fff; border-radius:24px; padding:24px 28px; height:124px; display:flex; align-items:center;"><h3 style="font-size:36px;">Проверить цель</h3></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Задать цель по циклу или часам</p></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Получить минимальный план</p></div>
+      <div style="background:var(--gray); border-radius:20px; padding:20px 28px; height:120px; display:flex; align-items:center;"><p style="font-size:27px; font-weight:600; line-height:1.25;">Узнать, если цель недостижима</p></div>
+    </div>
+  </div>
+  <p class="pn"></p>
+</section>
+
+<!-- 4. Правила, а не LLM -->
+<section class="slide">
+  <h2 class="in">Анализ на правилах</h2>
+  <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:40px; margin-top:120px;">
+    <div class="card card-gray in" style="--i:1; display:flex; flex-direction:column; gap:48px; padding-bottom:56px;"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h3 style="font-size:52px; letter-spacing:-1.5px;">Тот же процесс – тот же результат</h3></div>
+    <div class="card card-gray in" style="--i:2; display:flex; flex-direction:column; gap:48px; padding-bottom:56px;"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h3 style="font-size:52px; letter-spacing:-1.5px;">У каждого решения есть признаки и пороги</h3></div>
+    <div class="card card-gray in" style="--i:3; display:flex; flex-direction:column; gap:48px; padding-bottom:56px;"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h3 style="font-size:52px; letter-spacing:-1.5px;">Сначала самое простое достаточное решение</h3></div>
+  </div>
+  <p class="pn"></p>
+</section>
+
+<!-- 5. Один экран -->
+<section class="slide s-blue">
+  <div style="display:flex; flex-direction:column; gap:28px;">
+    <h2 class="in" style="font-size:88px; white-space:nowrap;">As-Is: весь процесс на одном экране</h2>
+    
+  </div>
+  <div class="shot in" style="--i:2; height:600px; margin-top:40px;" data-img="screens/01-asis.png"><p>Скрин As-Is: KPI, схема, панель этапа</p></div>
+  <p class="pn"></p>
+</section>
+
+<!-- 6. Узкие места -->
+<section class="slide">
+  <div style="display:flex; flex-direction:column; gap:28px;">
+    <h2 class="in" style="font-size:88px; white-space:nowrap;">Как находим узкие места</h2>
+    
+  </div>
+  <div class="shot in" style="--i:2; height:600px; margin-top:40px;" data-img="screens/02a-step.png"><p>Скрин анализа: этап и пороги</p></div>
+  <p class="pn"></p>
+</section>
+
+<!-- Алгоритм анализа -->
+<section class="slide">
+  <h2 class="in">Алгоритм анализа</h2>
+  <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:40px; margin-top:96px;">
+    <div class="card in" style="--i:1; background:var(--gray); height:520px; display:flex; flex-direction:column; gap:28px;">
+      <p style="font-size:28px; font-weight:700; color:var(--muted);">Расчёт KPI</p>
+      <h3 style="font-size:56px; letter-spacing:-2px;">Формулы кейса</h3>
+      <p style="margin-top:auto; font-size:30px;">Время, трудозатраты и стоимость – строго по формулам организаторов</p>
+    </div>
+    <div class="card in" style="--i:2; background:var(--gray); height:520px; display:flex; flex-direction:column; gap:28px;">
+      <p style="font-size:28px; font-weight:700; color:var(--muted);">Рекомендации</p>
+      <h3 style="font-size:56px; letter-spacing:-2px;">Дерево решений на правилах</h3>
+      <p style="margin-top:auto; font-size:30px;">Тип операции – политика – порог экономии – технология</p>
+    </div>
+    <div class="card in" style="--i:3; background:var(--blue); color:#fff; height:520px; display:flex; flex-direction:column; gap:28px;">
+      <p style="font-size:28px; font-weight:700; color:var(--on-blue);">Цель – план</p>
+      <h3 style="font-size:56px; letter-spacing:-2px;">Жадный алгоритм</h3>
+      <p style="margin-top:auto; font-size:30px;">Изменения по убыванию эффекта – минимальный набор. Проверено перебором на 600 процессах</p>
+    </div>
+  </div>
+  <p class="pn"></p>
+</section>
+
+<!-- 7. Ожидание -->
+<section class="slide">
+  <div style="display:flex; flex-direction:column; gap:28px;">
+    <h2 class="in" style="font-size:88px; white-space:nowrap;">Узкое место – ожидание</h2>
+    <div class="in" style="--i:1; display:flex; gap:20px; align-items:baseline;"><p class="big-m" style="font-size:96px; color:#B0B4BA;">480<span style="font-size:44px; letter-spacing:0; font-weight:700;"> мин</span></p><svg viewBox="0 0 72 32" style="width:80px; height:36px; flex:none; align-self:center;"><path d="M2 16h62M52 6l12 10-12 10" fill="none" stroke="#60646C" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><p class="big-m" style="font-size:96px; color:var(--blue);">288<span style="font-size:44px; letter-spacing:0; font-weight:700;"> мин</span></p></div>
+  </div>
+  <div class="shot in" style="--i:2; height:600px; margin-top:40px;" data-img="screens/03-waiting.png"><p>Скрин: «Как сократить ожидание»</p></div>
+  <p class="pn"></p>
+</section>
+
+<!-- 8. Управление -->
+<section class="slide s-gray">
+  <div style="display:grid; grid-template-columns:1fr 560px; gap:80px; height:824px; align-items:center;">
+    <div style="display:flex; flex-direction:column; gap:56px;">
+      <h2 class="in">Аналитик управляет результатом</h2>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:28px;">
+        <div class="card row in" style="--i:1; gap:28px;"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h3>Применить</h3></div>
+        <div class="card row in" style="--i:2; gap:28px;"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></div><h3>Изменить</h3></div>
+        <div class="card row in" style="--i:3; gap:28px;"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg></div><h3>Оставить</h3></div>
+        <div class="card row in" style="--i:4; gap:28px;"><div class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v5h5"/></svg></div><h3>Сбросить</h3></div>
+      </div>
+    </div>
+    <div class="shot in" style="--i:2; height:824px;" data-img="screens/06-editor.png"><p>Скрин редактора этапа</p></div>
+  </div>
+  <p class="pn"></p>
+</section>
+
+<!-- Проверка входа -->
+<section class="slide">
+  <div style="display:flex; flex-direction:column; gap:28px;">
+    <h2 class="in" style="font-size:88px; white-space:nowrap;">Проверка входа</h2>
+    
+  </div>
+  <div class="shot in" style="--i:2; height:600px; margin-top:40px;" data-img="screens/04-validation.png"><p>Скрин 4: ошибка загрузки broken-process.json</p></div>
+  <p class="pn"></p>
+</section>
+
+<!-- 9. Цель – план -->
+<section class="slide s-dark">
+  <div style="display:flex; flex-direction:column; gap:28px;">
+    <h2 class="in" style="font-size:88px; white-space:nowrap;">Цель – план</h2>
+    <div class="in" style="--i:1; display:flex; gap:16px; align-items:center; flex-wrap:wrap;"><div class="row" style="gap:16px; margin-right:40px;"><div class="dot" style="width:56px; height:56px; font-size:26px;">1</div><h3 style="font-size:36px;">Достижимо</h3></div><div class="row" style="gap:16px; margin-right:40px;"><div class="dot" style="width:56px; height:56px; font-size:26px;">2</div><h3 style="font-size:36px;">С мерами по ожиданию</h3></div><div class="row" style="gap:16px; margin-right:40px;"><div class="dot" style="width:56px; height:56px; font-size:26px;">3</div><h3 style="font-size:36px;">Недостижимо</h3></div></div>
+  </div>
+  <div class="shot in" style="--i:2; height:600px; margin-top:40px;" data-img="screens/07b-goal.png"><p>Скрин «Цель»: −20 % цикла</p></div>
+  <p class="pn"></p>
+</section>
+
+<!-- 10. Архитектура -->
+<section class="slide">
+  <h2 class="in">Архитектура</h2>
+  <p class="lead muted in" style="--i:1; margin-top:20px;">Статический сайт в Yandex Cloud</p>
+  <div style="display:flex; align-items:center; gap:16px; margin-top:96px;">
+    <div class="in" style="--i:2; width:330px; height:240px; border-radius:32px; background:var(--blue); color:#fff; padding:40px; display:flex; flex-direction:column; justify-content:center; gap:12px;"><h3>Аналитик</h3><p class="small" style="color:var(--on-blue);">JSON процесса</p></div>
+    <div class="arrow in" style="--i:3;"><svg viewBox="0 0 72 32"><path d="M2 16h62M52 6l12 10-12 10" fill="none" stroke="#1C2024" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="in" style="--i:3; width:380px; height:240px; border-radius:32px; border:3px solid var(--ink); padding:40px; display:flex; flex-direction:column; justify-content:center; gap:12px;"><h3>Object Storage</h3><p class="small muted">статика по HTTPS</p></div>
+    <div class="arrow in" style="--i:4;"><svg viewBox="0 0 72 32"><path d="M2 16h62M52 6l12 10-12 10" fill="none" stroke="#1C2024" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="in" style="--i:4; flex:1; border-radius:32px; border:3px solid var(--ink); padding:40px; display:flex; flex-direction:column; gap:24px;">
+      <h3>Браузер</h3><p class="small muted">React · React Flow · TypeScript</p>
+      <div style="background:var(--blue-soft); border-radius:20px; padding:28px; display:flex; flex-direction:column; gap:10px;">
+        <p style="font-size:30px; font-weight:800;">Ядро</p>
+        <p class="small">Валидация Ajv · KPI по формулам · правила анализа · To-Be · Цель – план</p>
+      </div>
+    </div>
+  </div>
+  <div class="in" style="--i:5; display:grid; grid-template-columns:repeat(3, 1fr); gap:40px; margin-top:72px;"><div style="border-top:3px solid var(--ink); padding-top:20px; display:flex; flex-direction:column; gap:6px;"><p class="muted" style="font-size:28px; font-weight:600;">Сервер</p><h3>не нужен</h3></div><div style="border-top:3px solid var(--ink); padding-top:20px; display:flex; flex-direction:column; gap:6px;"><p class="muted" style="font-size:28px; font-weight:600;">LLM</p><h3>не используется</h3></div><div style="border-top:3px solid var(--ink); padding-top:20px; display:flex; flex-direction:column; gap:6px;"><p class="muted" style="font-size:28px; font-weight:600;">Данные</p><h3>остаются в браузере</h3></div></div>
+  <p class="pn"></p>
+</section>
+
+<!-- 11. Качество -->
+<section class="slide">
+  <h2 class="in">Данные и качество</h2>
+  <div style="display:grid; grid-template-columns:1fr 1fr; margin-top:110px; row-gap:72px;">
+    <div class="in" style="--i:2; display:flex; flex-direction:column; gap:16px;"><p class="big" style="color:var(--blue);">201</p><p class="lead">тест: 171 юнит + 30 e2e</p></div>
+    <div class="in" style="--i:3; display:flex; flex-direction:column; gap:16px;"><p class="big" style="color:var(--blue);">34</p><p class="lead">синтетических процесса: 16 валидных, 18 сломанных</p></div>
+    <div class="in" style="--i:4; display:flex; flex-direction:column; gap:16px;"><p class="big" style="color:var(--blue);">[16/16]</p><p class="lead">публичных проверок кейса</p></div>
+    <div class="in" style="--i:5; display:flex; flex-direction:column; gap:16px;"><p class="big" style="color:var(--blue);">0</p><p class="lead">вызовов LLM – вывод воспроизводим</p></div>
+  </div>
+  <p class="pn"></p>
+</section>
+
+<!-- 13. Спасибо -->
+<section class="slide s-blue">
+  <div style="display:flex; justify-content:space-between; align-items:center; height:824px;">
+    <div style="display:flex; flex-direction:column; gap:40px;">
+      <h1 class="in">Спасибо!</h1>
+      <p class="lead in" style="--i:1;">Ответим на вопросы</p>
+    </div>
+    <div class="qr in" style="--i:2;">
+      <div class="shot" data-img="screens/qr.png"><p>QR-код<br>alfahackaton.website<br>.yandexcloud.net</p></div>
+      <p class="cap">Попробуйте прототип</p>
+    </div>
+  </div>
+</section>
+
+</div>
+<p class="hint">← – листать · F – полный экран</p>
+
+<script>
+// Скриншоты: если файл из data-img есть в screens/, он закрывает заглушку.
+document.querySelectorAll('.shot[data-img]').forEach((box) => {
+  const img = new Image();
+  img.alt = '';
+  img.onload = () => { box.appendChild(img); box.classList.add('has-img'); };
+  img.src = box.dataset.img;
+});
+
+const deck = document.getElementById('deck');
+const slides = [...document.querySelectorAll('.slide')];
+slides.forEach((s, i) => { const pn = s.querySelector('.pn'); if (pn) pn.textContent = String(i + 1).padStart(2, '0'); });
+const fit = () => {
+  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  deck.style.transform = `scale(${k}) translate(-50%, -50%)`;
+};
+let current = 0;
+const show = (n) => {
+  current = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, i) => s.classList.toggle('active', i === current));
+  history.replaceState(null, '', `#${current + 1}`);
+};
+addEventListener('resize', fit);
+addEventListener('keydown', (e) => {
+  if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) show(current + 1);
+  else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) show(current - 1);
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(slides.length - 1);
+  else if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') {
+    document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  }
+});
+addEventListener('click', (e) => { if (e.clientX > innerWidth / 3) show(current + 1); else show(current - 1); });
+fit();
+show((parseInt(location.hash.slice(1), 10) || 1) - 1);
+</script>
+</body>
+</html>
