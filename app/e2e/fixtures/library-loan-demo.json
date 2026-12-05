@@ -1,0 +1,55 @@
+{
+  "process_id": "LIBRARY-LOAN-DEMO",
+  "name": "Выдача редкой книги в читальный зал",
+  "description": "Синтетический процесс для проверки приложения.",
+  "monthly_volume": 300,
+  "hourly_cost_rub": 800,
+  "steps": [
+    {
+      "step_id": "request",
+      "name": "Регистрация запроса",
+      "role": "Библиотекарь",
+      "action_type": "data_entry",
+      "processing_min": 12,
+      "waiting_min": 5,
+      "automation_policy": "allow",
+      "next_steps": [
+        "check"
+      ]
+    },
+    {
+      "step_id": "check",
+      "name": "Проверка состояния книги",
+      "role": "Хранитель фонда",
+      "action_type": "document_analysis",
+      "processing_min": 24,
+      "waiting_min": 15,
+      "automation_policy": "human_review",
+      "next_steps": [
+        "approve"
+      ]
+    },
+    {
+      "step_id": "approve",
+      "name": "Согласование выдачи",
+      "role": "Заведующая библиотекой",
+      "action_type": "approval",
+      "processing_min": 8,
+      "waiting_min": 80,
+      "automation_policy": "manual_only",
+      "next_steps": [
+        "notify"
+      ]
+    },
+    {
+      "step_id": "notify",
+      "name": "Уведомление читателя",
+      "role": "Библиотекарь",
+      "action_type": "notification",
+      "processing_min": 6,
+      "waiting_min": 4,
+      "automation_policy": "allow",
+      "next_steps": []
+    }
+  ]
+}
