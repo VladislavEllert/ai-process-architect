@@ -8,3 +8,7 @@ __pycache__/
 .pytest_cache/
 dist/
 coverage/
+
+# Local browser test artifacts
+app/test-results/
+app/playwright-report/

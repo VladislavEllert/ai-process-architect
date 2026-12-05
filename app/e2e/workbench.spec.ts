@@ -1,0 +1,306 @@
+import { test, expect, type Page } from '@playwright/test';
+import { mkdir, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+
+const fixture = fileURLToPath(new URL('./fixtures/exhibit-loan.json', import.meta.url));
+const publicFixture = (file: string) => fileURLToPath(new URL(`../../fixtures/Test data/${file}`, import.meta.url));
+const screenshots = fileURLToPath(new URL('../test-results/screenshots/', import.meta.url));
+const file = (name: string, value: unknown) => ({
+  name,
+  mimeType: 'application/json',
+  buffer: Buffer.from(JSON.stringify(value)),
+});
+const tab = (page: Page, id: string) => page.getByTestId(`tab-${id}`).click();
+const step = (page: Page, id: string) => page.getByTestId(`step-node-${id}`);
+const assertMetric = (page: Page, cell: string, value: string) => expect(page.getByTestId(cell)).toHaveText(value);
+const scenario = (process_id = 'MUSEUM-LOAN-01', step_overrides: unknown[] = []) => ({
+  scenario_id: 'qa-upload', process_id, name: 'Проверочный сценарий', step_overrides,
+});
+
+async function load(page: Page, path = fixture) {
+  await page.getByTestId('file-input').setInputFiles(path);
+  await expect(page.getByTestId('graph-canvas')).toBeVisible();
+  await closeNotice(page);
+}
+async function closeNotice(page: Page) {
+  const close = page.getByRole('button', { name: 'Закрыть уведомление' });
+  if (await close.isVisible()) await close.click();
+}
+async function compare(page: Page, cycle: string, cost: string) {
+  await assertMetric(page, 'cmp-cycle-to-be', cycle);
+  await assertMetric(page, 'cmp-cost-to-be', cost);
+}
+async function capture(page: Page, filename: string) {
+  await closeNotice(page);
+  await mkdir(screenshots, { recursive: true });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${screenshots}${filename}.png`, animations: 'disabled' });
+}
+
+test('новый файл → As-Is → анализ → To-Be → пересчёт → сброс; два режима темы', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()); });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto('/');
+  await load(page);
+  await expect(page.getByTestId('process-title')).toContainText('Выдача экспоната на выставку');
+  await assertMetric(page, 'kpi-active', '65 мин');
+  await assertMetric(page, 'kpi-waiting', '95 мин');
+  await assertMetric(page, 'kpi-cycle', '160 мин');
+  await assertMetric(page, 'kpi-hours', '650,00 ч');
+  await assertMetric(page, 'kpi-cost', '585 000,00 ₽');
+  await expect(page.locator('.react-flow__edge')).toHaveCount(3);
+  await step(page, 'release').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('inspector-step-name')).toHaveText('Согласование выдачи');
+  await expect(step(page, 'release')).toHaveAttribute('aria-pressed', 'true');
+  await capture(page, 'as-is-light');
+  await page.getByTestId('theme-toggle').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await capture(page, 'as-is-dark');
+
+  const position = await step(page, 'release').locator('..').getAttribute('style');
+  await tab(page, 'analysis');
+  await expect(page.getByTestId('analysis-verdict')).toBeVisible();
+  await page.getByTestId('analysis-decision-condition').click();
+  await expect(page.getByTestId('decision-detail')).toContainText('OCR/LLM');
+  await page.getByTestId('analysis-decision-release').click();
+  await page.getByTestId('analysis-apply').click();
+  await expect(step(page, 'release')).toHaveAttribute('aria-pressed', 'true');
+  expect(await step(page, 'release').locator('..').getAttribute('style')).toBe(position);
+  await expect(page.locator('.react-flow__edge')).toHaveCount(3);
+  await assertMetric(page, 'cmp-active-to-be', '38 мин');
+  await assertMetric(page, 'cmp-waiting-to-be', '95 мин');
+  await compare(page, '133 мин', '342 000,00 ₽');
+  await capture(page, 'to-be-dark');
+  await page.getByTestId('theme-toggle').click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await capture(page, 'to-be-light');
+
+  const editor = page.getByTestId('scenario-editor');
+  await expect(editor.getByTestId('tech-select').locator('option')).toHaveCount(2);
+  await editor.getByTestId('rationale-input').fill('Согласование остаётся за руководителем фонда.');
+  await editor.getByTestId('waiting-mode').selectOption('value');
+  await editor.getByTestId('waiting-value').fill('40');
+  await expect(editor.getByTestId('scenario-errors')).toContainText('/waiting_assumption');
+  await compare(page, '133 мин', '342 000,00 ₽');
+  await editor.getByTestId('waiting-assumption').fill('Два окна согласования вместо одного.');
+  await compare(page, '113 мин', '342 000,00 ₽');
+  await assertMetric(page, 'cmp-active-to-be', '38 мин');
+  await page.getByTestId('context-volume').fill('300');
+  await page.getByTestId('context-rate').fill('1200');
+  await compare(page, '113 мин', '228 000,00 ₽');
+  await assertMetric(page, 'cmp-cost-as-is', '390 000,00 ₽');
+
+  await tab(page, 'as-is');
+  await assertMetric(page, 'kpi-cycle', '160 мин');
+  await assertMetric(page, 'kpi-cost', '585 000,00 ₽');
+  await expect(page.getByTestId('inspector-step-name')).toHaveText('Согласование выдачи');
+  await tab(page, 'to-be');
+  await page.getByTestId('reset-scenario').click();
+  await compare(page, '160 мин', '585 000,00 ₽');
+
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByTestId('empty-state')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('некорректный процесс и сценарии не подменяют валидные KPI', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles({
+    name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{"name":\n'),
+  });
+  await expect(page.getByTestId('import-error')).toContainText(/JSON|строк/i);
+  await load(page);
+  await tab(page, 'analysis');
+  await page.getByTestId('analysis-apply').click();
+  await closeNotice(page);
+  const input = page.getByTestId('scenario-file-input');
+  await input.setInputFiles(file('foreign.json', scenario('OTHER')));
+  await expect(page.getByTestId('scenario-alert')).toContainText('/process_id');
+  await compare(page, '133 мин', '342 000,00 ₽');
+  await input.setInputFiles(file('unsafe.json', scenario('MUSEUM-LOAN-01', [
+    { step_id: 'release', technology: 'rpa', rationale: 'Проверка запрета.' },
+    { step_id: 'condition', technology: 'ocr_llm_human_review', rationale: 'Нет ручной проверки.' },
+  ])));
+  await expect(page.getByTestId('scenario-alert')).toContainText('manual_only');
+  await expect(page.getByTestId('scenario-alert')).toContainText('/human_control');
+  await compare(page, '133 мин', '342 000,00 ₽');
+  await closeNotice(page);
+  await step(page, 'condition').click();
+  await page.getByTestId('human-control').fill('');
+  await expect(page.getByTestId('scenario-errors')).toContainText('/human_control');
+  await compare(page, '133 мин', '342 000,00 ₽');
+  await page.getByTestId('human-control').fill('Хранитель сверяет извлечённое с актом.');
+  await expect(page.getByTestId('scenario-errors')).toHaveCount(0);
+});
+
+test('цель показывает четыре исхода, валидный план и нулевую ставку', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  await tab(page, 'goal');
+  await page.getByTestId('goal-kind').selectOption('cycle_target_min');
+  const goal = page.getByTestId('goal-value');
+  const outcome = page.getByTestId('goal-outcome');
+  await page.getByTestId('goal-level-cautious').click();
+  await goal.fill('140');
+  await expect(outcome).toContainText(/более смел/i);
+  await expect(page.getByTestId('goal-apply')).toBeDisabled();
+  await page.getByTestId('goal-switch-bolder').click();
+  await expect(outcome).toContainText('Цель достижима');
+  await expect(page.getByTestId('goal-levels').getByTestId(/^goal-level-result-/)).toHaveCount(3);
+  await page.getByTestId('goal-apply').click();
+  await compare(page, '136 мин', '369 000,00 ₽');
+  await closeNotice(page);
+  await tab(page, 'goal');
+  await goal.fill('110');
+  await expect(outcome).toContainText('Рекомендаций недостаточно');
+  await goal.fill('90');
+  await expect(outcome).toContainText('Цель за теоретической границей');
+  await expect(page.getByTestId('goal-theoretical')).toContainText('105 мин');
+  await expect(page.getByTestId('goal-top-waits')).toContainText('60 мин');
+  await expect(page.getByTestId('goal-apply')).toBeDisabled();
+  await tab(page, 'to-be');
+  await page.getByTestId('context-rate').fill('0');
+  await tab(page, 'goal');
+  await page.getByTestId('goal-kind').selectOption('saving_rub');
+  await goal.fill('10000');
+  await expect(page.getByTestId('goal-zero-rate')).toBeVisible();
+  await expect(page.getByTestId('goal-plan')).not.toContainText(/Infinity|∞/);
+});
+
+test('публичный сценарий импортируется и экспортируется; новый процесс не наследует сценарий', async ({ page }) => {
+  await page.goto('/');
+  await load(page, publicFixture('processes/P001.json'));
+  await tab(page, 'to-be');
+  await page.getByTestId('scenario-file-input').setInputFiles(publicFixture('scenario_P001_to_be.json'));
+  await compare(page, '248 мин', '840 000,00 ₽');
+  await closeNotice(page);
+  const result = page.waitForEvent('download');
+  await page.getByTestId('export-scenario').click();
+  const saved = await result;
+  const path = await saved.path();
+  expect(path).not.toBeNull();
+  const exported = JSON.parse(await readFile(path!, 'utf8'));
+  expect(exported.process_id).toBe('P001');
+  await page.getByTestId('reset-scenario').click();
+  await compare(page, '313 мин', '1 360 000,00 ₽');
+  await page.getByTestId('scenario-file-input').setInputFiles(file('roundtrip.json', exported));
+  await compare(page, '248 мин', '840 000,00 ₽');
+  await load(page, publicFixture('processes/P003.json'));
+  await assertMetric(page, 'kpi-cycle', '6,3 мин');
+  await tab(page, 'analysis');
+  await expect(page.getByTestId('analysis-verdict')).toContainText('Менять процесс не нужно');
+  await page.getByTestId('analysis-keep').click();
+  await assertMetric(page, 'cmp-cycle-to-be', '6,3 мин');
+  await assertMetric(page, 'cmp-cycle-delta', '0 мин');
+});
+
+test('при 390 px инспектор под холстом, а таблица не расширяет страницу', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await load(page);
+  const canvas = page.getByTestId('graph-canvas');
+  const inspector = page.getByTestId('inspector');
+  const rect = async () => ({ canvas: (await canvas.boundingBox())!, inspector: (await inspector.boundingBox())! });
+  let boxes = await rect();
+  expect(boxes.inspector.y).toBeGreaterThan(boxes.canvas.y + boxes.canvas.height);
+  await step(page, 'condition').focus();
+  await page.keyboard.press('Space');
+  await expect(inspector).toContainText('Проверка акта состояния');
+  await tab(page, 'to-be');
+  boxes = await rect();
+  expect(boxes.inspector.y).toBeGreaterThan(boxes.canvas.y + boxes.canvas.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+  await expect(page.getByTestId('tobe-compare')).toBeVisible();
+});
+test('запоздавшее чтение сценария не меняет новый процесс', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = File.prototype.text;
+    Object.defineProperty(File.prototype, 'text', {
+      value: function (this: File) {
+        if (this.name !== 'lagged-scenario.json') return original.call(this);
+        return new Promise<string>((resolve, reject) => {
+          Object.assign(window, {
+            finishScenarioRead: () => { void original.call(this).then(resolve, reject); },
+          });
+        });
+      },
+      configurable: true,
+    });
+  });
+  await page.goto('/');
+  await load(page, publicFixture('processes/P001.json'));
+  await tab(page, 'to-be');
+  const bytes = await readFile(publicFixture('scenario_P001_to_be.json'));
+  await page.getByTestId('scenario-file-input').setInputFiles({
+    name: 'lagged-scenario.json', mimeType: 'application/json', buffer: bytes,
+  });
+  await expect.poll(() => page.evaluate(() => 'finishScenarioRead' in window)).toBe(true);
+  await load(page);
+  await page.evaluate(async () => {
+    (window as unknown as { finishScenarioRead: () => void }).finishScenarioRead();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+  await expect(page.getByTestId('tab-as-is')).toHaveAttribute('aria-selected', 'true');
+  await tab(page, 'to-be');
+  await expect(page.getByTestId('scenario-empty')).toBeVisible();
+  await compare(page, '160 мин', '585 000,00 ₽');
+});
+test('связи 3→4→5→6 не теряются при переносе ряда на узком холсте', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.goto('/');
+  await load(page, publicFixture('processes/P001.json'));
+  for (const layer of ['as-is', 'to-be']) {
+    await tab(page, layer);
+    const paths = page.locator('.react-flow__edge-path');
+    await expect(paths).toHaveCount(5);
+    expect(await paths.evaluateAll((elements) => elements.every((p) => {
+      const path = p as SVGPathElement;
+      return path.getTotalLength() > 0 && getComputedStyle(path).stroke !== 'none';
+    }))).toBe(true);
+    await expect.poll(() => page.getByTestId('graph-canvas').evaluate((canvas) => {
+      const area = canvas.getBoundingClientRect();
+      return [...canvas.querySelectorAll('.step-node')].every((node) => {
+        const bounds = node.getBoundingClientRect();
+        return bounds.width > 0 && bounds.left >= area.left - 1 && bounds.right <= area.right + 1
+          && bounds.top >= area.top - 1 && bounds.bottom <= area.bottom + 1;
+      });
+    })).toBe(true);
+  }
+});
+
+test('произвольные валидные ID не склеивают две разные связи', async ({ page }) => {
+  const ids = ['a->b', 'c', 'a', 'b->c', 'этап "5"'];
+  const process = {
+    process_id: 'edge-id', name: 'Этапы с разделителями в ID', monthly_volume: 1, hourly_cost_rub: 900,
+    steps: ids.map((step_id, index) => ({
+      step_id, name: `Этап ${index + 1}`, role: 'Редактор', action_type: 'approval',
+      processing_min: 1, waiting_min: 0, automation_policy: 'manual_only',
+      next_steps: index < ids.length - 1 ? [ids[index + 1]] : [],
+    })),
+  };
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles(file('edge-ids.json', process));
+  await expect(page.getByTestId('kpi-cycle')).toHaveText('5 мин');
+  const edges = page.locator('.react-flow__edge');
+  await expect(edges).toHaveCount(4);
+  expect(await edges.evaluateAll((els) => new Set(els.map((el) => el.getAttribute('data-id'))).size)).toBe(4);
+  await step(page, 'этап "5"').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('inspector-step-name')).toHaveText('Этап 5');
+});
+test('масштаб шрифта +15% ещё раз действует на оболочку, KPI и узлы', async ({ page }) => {
+  await page.goto('/');
+  await load(page);
+  const measure = (selector: string) => page.locator(selector).first().evaluate(
+    (element) => Number.parseFloat(getComputedStyle(element).fontSize),
+  );
+  expect(await measure('body')).toBeCloseTo(13 * 1.15 * 1.15, 1);
+  expect(await measure('.kpi-value')).toBeCloseTo(19 * 1.15 * 1.15, 1);
+  expect(await measure('.node-name')).toBeCloseTo(13 * 1.15 * 1.15, 1);
+});

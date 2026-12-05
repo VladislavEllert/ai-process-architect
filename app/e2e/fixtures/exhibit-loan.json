@@ -1,0 +1,53 @@
+{
+  "process_id": "MUSEUM-LOAN-01",
+  "name": "Выдача экспоната на выставку",
+  "description": "Синтетический процесс музейного фонда: от регистрации запроса до подтверждения выдачи.",
+  "monthly_volume": 600,
+  "hourly_cost_rub": 900,
+  "steps": [
+    {
+      "step_id": "request",
+      "name": "Регистрация запроса",
+      "role": "Координатор выставок",
+      "action_type": "data_entry",
+      "processing_min": 20,
+      "waiting_min": 5,
+      "automation_policy": "allow",
+      "description": "Переносит данные из электронной формы в журнал выдачи.",
+      "next_steps": ["condition"]
+    },
+    {
+      "step_id": "condition",
+      "name": "Проверка акта состояния",
+      "role": "Хранитель фонда",
+      "action_type": "document_analysis",
+      "processing_min": 30,
+      "waiting_min": 25,
+      "error_rate": 0.06,
+      "automation_policy": "human_review",
+      "description": "Сверяет акт состояния экспоната и подтверждает его полноту.",
+      "next_steps": ["release"]
+    },
+    {
+      "step_id": "release",
+      "name": "Согласование выдачи",
+      "role": "Руководитель фонда",
+      "action_type": "approval",
+      "processing_min": 10,
+      "waiting_min": 60,
+      "automation_policy": "manual_only",
+      "description": "Принимает решение о выдаче; заявка ждёт окна согласования.",
+      "next_steps": ["notice"]
+    },
+    {
+      "step_id": "notice",
+      "name": "Уведомление организатора",
+      "role": "Координатор выставок",
+      "action_type": "notification",
+      "processing_min": 5,
+      "waiting_min": 5,
+      "automation_policy": "allow",
+      "next_steps": []
+    }
+  ]
+}
