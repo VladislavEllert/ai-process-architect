@@ -15,3 +15,6 @@ app/playwright-report/
 
 # Local Q&A transcript, not part of the public repository
 alfa-qa-transcript.txt
+
+# Сырой транскрипт встречи 04.12 — только локально
+docs/meetings/
