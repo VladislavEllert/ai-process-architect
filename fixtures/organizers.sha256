@@ -1,5 +1,5 @@
 # Контрольные суммы исходных материалов организаторов (sha256sum -c совместимый формат).
-# Файлы в fixtures/Test data/ и docs/source/ доступны только для чтения.
+# Файлы в fixtures/Test data/, fixtures/check-06-12/ и docs/source/ доступны только для чтения.
 # Манифест пересоздаётся только при публикации организаторами нового проверенного пакета.
 2e3e25cc759e0394a0ef7440cbb30c6610e3e43ea5d2b679388581f1c80b0e5e  docs/source/Альфа Банк HIH Участникам.pdf
 6121cb620d083497a7f02593910509e48f5e8210d00f3d053b164d8db3061bb1  fixtures/Test data/CALCULATION_RULES.md
@@ -14,3 +14,8 @@ d9a777beb32cffd325b63e14f3c608b77eb44871d9879a8af7edf3aa4feeb16f  fixtures/Test 
 da305e4fbd5656a029dba22a83e6e55de1638711ccc4e31ab4106ef7789d9f26  fixtures/Test data/scenario_P001_to_be.json
 755acb844104002b3c0f6dfce75a1268c9e07124d156825e5c229ff7ae48dcc7  fixtures/Test data/tests/expected_public_metrics.json
 04b7670a3625c01f8082686e8c663ee27a064057199e12a0574290947073f018  fixtures/Test data/to_be.schema.json
+1201777e0f7bdf9bd5854c80fd23def8dc4152a44b0899e2abbb886cb82f7905  fixtures/check-06-12/expected_jury_metrics.json
+c5f78131f698b9b2b8806f5bcae470f840c6f1793446d71a44ec84693f52db51  fixtures/check-06-12/JURY_EVALUATION.md
+8cc6a146945e72f69235b4034c14958d5b89c5f7caa3e3dc1e0d044c01d4791b  fixtures/check-06-12/processes/J001.json
+e504da15d442fb1e52b139b6c14cf135f529f83ab63012c80eb32f1f6bae7dbd  fixtures/check-06-12/processes/J002.json
+da64d596a89623b5b1f32b7ffa07fb1130e4f647461f1732cfae95a1bcfbae33  fixtures/check-06-12/README_JURY.md

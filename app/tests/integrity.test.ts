@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const ALLOWED_ROOTS = ['fixtures/Test data', 'docs/source'];
+const ALLOWED_ROOTS = ['fixtures/Test data', 'fixtures/check-06-12', 'docs/source'];
 
 type ManifestEntry = { hash: string; path: string };
 

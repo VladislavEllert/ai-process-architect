@@ -1,0 +1,16 @@
+{
+  "J001_as_is": {
+    "active_minutes": 54,
+    "waiting_minutes": 136,
+    "cycle_minutes": 190,
+    "monthly_labor_hours": 540.0,
+    "monthly_labor_cost_rub": 729000.0
+  },
+  "J002_as_is": {
+    "active_minutes": 1.7,
+    "waiting_minutes": 2.2,
+    "cycle_minutes": 3.9,
+    "monthly_labor_hours": 14.166667,
+    "monthly_labor_cost_rub": 14166.666667
+  }
+}

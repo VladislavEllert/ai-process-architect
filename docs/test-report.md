@@ -81,3 +81,16 @@ shasum -a 256 -c fixtures/organizers.sha256
 ```
 
 Ожидаемые фактические результаты этого прогона: unit — 10 файлов / 173 теста passed; e2e — 30 passed за 13.2 s; typecheck и build — exit 0 (у build предупреждение о чанке > 500 kB); integrity — 2 теста passed; `shasum` — 13 строк `OK`.
+
+## Дополнение 06.12: проверочный пакет организаторов
+
+Пакет (J001, J002, эталонные KPI, сценарии жюри) сохранён побайтно в `fixtures/check-06-12/` и добавлен в `fixtures/organizers.sha256`. Прогон 06.12 ~07:20 МСК, локально (Linux), поверх `4fd6ad8`; код ядра и интерфейса не менялся.
+
+| Команда | Фактический результат |
+|---|---|
+| `cd app && npm test` | **12 файлов, 191 тест — все passed** (новый `tests/core/check-dataset.test.ts` — 10 тестов, `tests/integrity.test.ts` — с новым пакетом). |
+| `cd app && npm run test:e2e` | **34 passed, 0 failed** (новый `e2e/check-dataset.spec.ts`: J001 и J002 через интерфейс). |
+| `cd app && npm run typecheck` | exit 0. |
+| `sha256sum -c fixtures/organizers.sha256` | все файлы OK, включая 5 файлов пакета. |
+
+Что проверено — сценарии 1–5 из `JURY_EVALUATION.md` (KPI As-Is J001 и J002 совпадают с `expected_jury_metrics.json`; шаг a 9 → 4 мин даёт 49/136/185, −50 ч, 67 500 ₽; объём 1200 удваивает часы и стоимость обоих состояний; запреты To-Be срабатывают) и экспертные ожидания: J001 — c правилами, b с подтверждением человека, d вручную; J002 — «оставить как есть». Сводка — [`check-dataset-report.md`](check-dataset-report.md).
