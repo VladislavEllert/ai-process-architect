@@ -339,11 +339,21 @@ p { font-size: 32px; line-height: 1.3; }
 
 <!-- 12. Проверочный пакет жюри: цифры (docs/check-dataset-report.md) -->
 <section class="slide">
-  <h2 class="in">Проверочный пакет жюри</h2>
-  <div style="display:grid; grid-template-columns:1fr 1fr; margin-top:160px;">
-    <div class="in" style="--i:1; display:flex; flex-direction:column; gap:16px;"><p class="big" style="color:var(--blue);">5/5</p><p class="lead">проверок – всё сошлось</p></div>
-    <div class="in" style="--i:2; display:flex; flex-direction:column; gap:16px;"><p class="big" style="color:var(--blue);">0</p><p class="lead">правок кода со вчера</p></div>
+  <h2 class="in" style="font-size:88px; white-space:nowrap;">Проверочный пакет жюри</h2>
+  <p class="lead muted in" style="--i:1; margin-top:20px;">Код не менялся со вчера – всё сошлось</p>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:40px; margin-top:72px;">
+    <div class="card in" style="--i:2; background:var(--blue); color:#fff; display:flex; flex-direction:column; gap:24px;">
+      <p style="font-size:28px; font-weight:700; color:var(--on-blue);">J001</p>
+      <h3 style="font-size:52px; letter-spacing:-1.5px;">Есть что улучшить</h3>
+      <p class="big-m" style="font-size:96px;">190 → 170,6<span style="font-size:40px; letter-spacing:0; font-weight:700;"> мин</span></p>
+    </div>
+    <div class="card card-gray in" style="--i:3; display:flex; flex-direction:column; gap:24px;">
+      <p style="font-size:28px; font-weight:700; color:var(--muted);">J002</p>
+      <h3 style="font-size:52px; letter-spacing:-1.5px;">Менять не нужно</h3>
+      <p class="big-m" style="font-size:96px; color:var(--blue);">3,9<span style="font-size:40px; letter-spacing:0; font-weight:700;"> мин</span></p>
+    </div>
   </div>
+  <div class="in" style="--i:4; display:grid; grid-template-columns:repeat(3, 1fr); gap:40px; margin-top:72px;"><div style="border-top:3px solid var(--ink); padding-top:20px; display:flex; flex-direction:column; gap:6px;"><p class="muted" style="font-size:28px; font-weight:600;">KPI</p><h3>= эталону</h3></div><div style="border-top:3px solid var(--ink); padding-top:20px; display:flex; flex-direction:column; gap:6px;"><p class="muted" style="font-size:28px; font-weight:600;">Проверки жюри</p><h3>5 из 5</h3></div><div style="border-top:3px solid var(--ink); padding-top:20px; display:flex; flex-direction:column; gap:6px;"><p class="muted" style="font-size:28px; font-weight:600;">Запреты To-Be</p><h3>сработали</h3></div></div>
   <p class="pn"></p>
 </section>
 
