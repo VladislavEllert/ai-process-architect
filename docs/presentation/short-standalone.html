@@ -95,6 +95,9 @@ p { font-size: 32px; line-height: 1.3; }
   .slide { position: relative; width: 1920px; height: 1080px; opacity: 1; visibility: visible; transition: none; break-after: page; }
   .in { opacity: 1; transform: none; animation: none !important; }
   .hint { display: none; }
+  /* Размытая тень в PDF становится полупрозрачной маской: на iPhone и в Telegram она рисуется серыми полосами */
+  .shot.has-img { box-shadow: none; border: 2px solid #D9D9E0; }
+  .shot.photo.has-img, .qr .shot.has-img { border: 0; }
 }
 </style>
 </head>
@@ -105,7 +108,7 @@ p { font-size: 32px; line-height: 1.3; }
 <section class="slide s-blue">
   <div style="display:flex; justify-content:space-between; align-items:center; height:824px;">
     <div style="display:flex; flex-direction:column; gap:56px; width:1000px;">
-      <p class="in" style="font-size:34px; font-weight:600; letter-spacing:0.5px; color:var(--on-blue);">Hack iN Home 2026 <span style="color:#fff; opacity:.5;">|</span> Кейс Альфа-Банка</p>
+      <p class="in" style="font-size:34px; font-weight:600; letter-spacing:0.5px; color:var(--on-blue);">Hack iN Home 2026 <span style="color:#9EB1EE;">|</span> Кейс Альфа-Банка</p>
       <h1 class="in" style="--i:1;">AI Process<br>Architect</h1>
       <p class="lead in" style="--i:2; width:900px;">Находит, что улучшить в бизнес-процессе, и считает эффект по формулам кейса</p>
     </div>
